@@ -36,14 +36,21 @@ internal static class PortsEntry
             }
             var images = Path.Combine(ports, "images");
             Directory.CreateDirectory(images);
-            foreach (var f in new[] { "boxkeeper-art.png", "boxkeeper-marquee.png" })
+            // Also under the names EmulationStation finds on its own (<launcher>-image/-thumb/-marquee.png), so the art
+            // shows even when the menu rewrites gamelist.xml from memory and drops our entry's image.
+            foreach (var (f, name) in new[]
+            {
+                ("boxkeeper-art.png", "boxkeeper-art.png"), ("boxkeeper-marquee.png", "boxkeeper-marquee.png"),
+                ("boxkeeper-art.png", "Boxkeeper-image.png"), ("boxkeeper-art.png", "Boxkeeper-thumb.png"),
+                ("boxkeeper-marquee.png", "Boxkeeper-marquee.png"),
+            })
             {
                 var src = Path.Combine(programDir, "assets", "ports", f);
-                var dst = Path.Combine(images, f);
+                var dst = Path.Combine(images, name);
                 if (File.Exists(src) && !SameFile(src, dst))
                 {
                     File.Copy(src, dst, true);
-                    log.Add(f);
+                    log.Add(name);
                 }
             }
             if (Gamelist(Path.Combine(ports, "gamelist.xml")))
