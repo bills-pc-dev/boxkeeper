@@ -884,6 +884,14 @@ public sealed partial class MainWindow : Window
             });
         if (m.IsShiny)
             g.Children.Add(new TextBlock { Text = "★", FontSize = 12, Foreground = Amber, Margin = new Thickness(5, 2, 0, 0) });
+        var legal = LegalityOf(m);
+        if (legal is (false, _))
+            g.Children.Add(new TextBlock
+            {
+                Text = "✕", FontSize = 11, FontWeight = FontWeight.Black, Foreground = Red,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(5, 0, 0, 2),
+            });
         if (m.HeldItem != 0 || m.NativeHeldItem != 0)
             g.Children.Add(new Border
             {
@@ -892,13 +900,20 @@ public sealed partial class MainWindow : Window
                 Margin = new Thickness(0, 0, 5, 5),
             });
         cell.Child = g;
-        ToolTip.SetTip(cell, $"{m.Nickname} Lv{m.Level}");
+        ToolTip.SetTip(cell, $"{m.Nickname} Lv{m.Level}" + (legal is (false, var why) ? $"\nNot legal: {why}" : ""));
         cell.Cursor = new Cursor(StandardCursorType.Hand);
         cell.PointerEntered += (_, _) => { if (!selected) cell.Background = CellHover; };
         cell.PointerExited += (_, _) => { if (!selected) cell.Background = Cell; };
         cell.PointerPressed += (_, _) => { _selected = m; _selectedInVault = inVault; Refresh(); };
         return cell;
     }
+
+    // PKHeX's check is slow enough to notice on a full box, so each Pokémon is checked once per object.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MonRecord, Tuple<(bool, string)?>> LegalityCache = new();
+
+    /// <summary>Legal or not, and why; null when the vault only keeps a summary (hacks and ports).</summary>
+    private static (bool Legal, string Why)? LegalityOf(MonRecord m) =>
+        LegalityCache.GetValue(m, mon => Tuple.Create(Legality.Check(mon))).Item1;
 
     // ---------------------------------------------------------------- details
 
@@ -945,6 +960,11 @@ public sealed partial class MainWindow : Window
         Chip($"from {OriginName(m.Origin)}", Cell, Dim);
         if (m.IsEgg) Chip("Egg", Cell);
         if (!m.ChecksumOk) Chip("bad checksum", Hex("#5A1E22"), Red);
+        switch (LegalityOf(m))
+        {
+            case (true, _): Chip("Legal", Hex("#1F4A33"), Green); break;
+            case (false, _): Chip("Not legal", Hex("#5A1E22"), Red); break;
+        }
 
         var head = new DockPanel();
         DockPanel.SetDock(spriteBox, Dock.Left);
@@ -978,6 +998,8 @@ public sealed partial class MainWindow : Window
         Fact(2, 0, "Met", T(m.MetLevel > 0 ? $"Lv {m.MetLevel}" : "hatched / unknown", 14, FontWeight.SemiBold));
         Fact(2, 1, "Friendship", T($"{m.Friendship}", 14, FontWeight.SemiBold));
         s.Children.Add(facts);
+        if (LegalityOf(m) is (false, var why))
+            s.Children.Add(Wrap("Not legal: " + why, 13, Red));
 
         // Moves
         s.Children.Add(T("MOVES", 10, FontWeight.Bold, Dim));
