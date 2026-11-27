@@ -13,7 +13,8 @@ namespace Vault.Handheld;
 internal static class Updater
 {
     public static string Repo => Environment.GetEnvironmentVariable("VAULT_UPDATE_REPO") ?? "mayob123/pokemon-vault";
-    private const string Asset = "Pokemon-Vault-knulli.zip";
+    /// <summary>The Knulli build's name in a release; the old name is still published for installs from before the rename.</summary>
+    private static readonly string[] Assets = ["Boxkeeper-knulli.zip", "Pokemon-Vault-knulli.zip"];
 
     /// <summary>The build this is (written by make_knulli_port.sh), or "dev".</summary>
     public static string Installed
@@ -30,7 +31,7 @@ internal static class Updater
     private static HttpClient Http() => new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10) })
     {
         Timeout = TimeSpan.FromMinutes(5),
-        DefaultRequestHeaders = { { "User-Agent", "PokemonVault-Handheld" }, { "Accept", "application/vnd.github+json" } },
+        DefaultRequestHeaders = { { "User-Agent", "Boxkeeper-Handheld" }, { "Accept", "application/vnd.github+json" } },
     };
 
     /// <summary>The newest release with a Knulli zip. Throws with a readable message when offline.</summary>
@@ -48,9 +49,11 @@ internal static class Updater
         var tag = r.GetProperty("tag_name").GetString() ?? "?";
         var body = r.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
         var build = Regex.Match(body, @"Build ([0-9a-f]{7,40})") is { Success: true } m ? m.Groups[1].Value : tag;
-        foreach (var a in r.GetProperty("assets").EnumerateArray())
-            if (a.GetProperty("name").GetString() == Asset)
-                return new Release(tag, build, a.GetProperty("browser_download_url").GetString()!);
+        var assets = r.GetProperty("assets").EnumerateArray().ToList();
+        foreach (var want in Assets)
+            foreach (var a in assets)
+                if (a.GetProperty("name").GetString() == want)
+                    return new Release(tag, build, a.GetProperty("browser_download_url").GetString()!);
         throw new InvalidOperationException($"Release {tag} has no Anbernic build.");
     }
 

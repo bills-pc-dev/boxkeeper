@@ -42,7 +42,7 @@ public sealed partial class MainWindow : Window
     {
         _vault = vault;
         _games = GameLibrary.Open(vault.Root);
-        Title = "Pokémon Vault";
+        Title = "Boxkeeper";
         Width = 1440;
         Height = 880;
         MinWidth = 1200;
@@ -654,7 +654,7 @@ public sealed partial class MainWindow : Window
                     Child = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = Brushes.White,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
                 },
-                T("POKÉMON VAULT", 18, FontWeight.Black),
+                T("BOXKEEPER", 18, FontWeight.Black),
                 T("v" + (typeof(MainWindow).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}" : "?"), 11, FontWeight.SemiBold, Dim),
             },
         };

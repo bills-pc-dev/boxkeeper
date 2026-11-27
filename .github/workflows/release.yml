@@ -31,11 +31,13 @@ jobs:
       - name: Build Mac app
         run: |
           tools/make_mac_app.sh osx-arm64 out/mac
-          mv out/mac/Pokemon-Vault-osx-arm64-*.zip out/Pokemon-Vault-mac.zip
+          mv out/mac/Boxkeeper-osx-arm64-*.zip out/Boxkeeper-mac.zip
       - name: Build Anbernic (Knulli)
         run: |
           tools/make_knulli_port.sh out/knulli
-          (cd out/knulli && zip -qry ../Pokemon-Vault-knulli.zip .)
+          (cd out/knulli && zip -qry ../Boxkeeper-knulli.zip .)
+          # Installs from before the rename look for the old name when they check for updates.
+          cp out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,11 +46,12 @@ jobs:
           cat > out/notes.md <<NOTES
           Build $(git rev-parse --short HEAD).
 
-          - **Pokemon-Vault-mac.zip**: Apple Silicon Mac. Unzip, then once in Terminal: \`xattr -cr "Pokemon Vault.app"\` (it isn't notarised).
-          - **Pokemon-Vault-knulli.zip**: Anbernic with Knulli. Close Vault on it, then unzip into \`roms/ports/\` on the share or SD card (keeps your vault and saves).
+          - **Boxkeeper-mac.zip**: Apple Silicon Mac. Unzip, then once in Terminal: \`xattr -cr "Boxkeeper.app"\` (it isn't notarised).
+          - **Boxkeeper-knulli.zip**: handhelds running Knulli (Anbernic and others). Close Boxkeeper, then unzip into \`roms/ports/\` on the SD card. Already installed? Start > Settings > Check for updates.
+          - Pokemon-Vault-knulli.zip is the same build under its old name, for installs from before the rename.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/Pokemon-Vault-mac.zip out/Pokemon-Vault-knulli.zip --clobber
+            gh release upload "$TAG" out/Boxkeeper-mac.zip out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip --clobber
           else
-            gh release create "$TAG" out/Pokemon-Vault-mac.zip out/Pokemon-Vault-knulli.zip --target "$GITHUB_SHA" --title "Pokémon Vault $TAG" --notes-file out/notes.md
+            gh release create "$TAG" out/Boxkeeper-mac.zip out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip --target "$GITHUB_SHA" --title "Boxkeeper $TAG" --notes-file out/notes.md
           fi

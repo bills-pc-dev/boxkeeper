@@ -71,7 +71,7 @@ public sealed partial class MainWindow
             Children =
             {
                 T("Anbernic", 20, FontWeight.Black),
-                Wrap($"Found at {share}. Close Pokémon Vault on the Anbernic first.", 12),
+                Wrap($"Found at {share}. Close Boxkeeper on the Anbernic first.", 12),
                 T("Vault", 14, FontWeight.Bold),
                 Wrap("Sync vaults copies every Pokémon this Mac's vault is missing from the Anbernic's vault, and the other way round. Nothing is removed from either.", 12),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Btn("Sync vaults", Sync, Hex("#1F8A5B")) } },

@@ -6,18 +6,42 @@ namespace Vault.Handheld;
 internal enum Btn { Up, Down, Left, Right, A, B, X, Y, L, R, Start, Select }
 
 /// <summary>
-/// Pokémon Vault for a handheld (Knulli on the Anbernic): pick a save on the card, look through its party and boxes,
+/// Boxkeeper for a handheld (Knulli on the Anbernic): pick a save on the card, look through its party and boxes,
 /// copy Pokémon into the vault and put vault Pokémon into the save. Nothing is written until Start → Save, and the
 /// old save is backed up first, exactly like the Mac app (same Vault.Core underneath).
 /// </summary>
 internal sealed partial class HandheldApp
 {
-    public const int W = 720, H = 480;
-    private const int Cols = 6, Rows = 5, Cell = 54, GridX = 14, GridY = 92;
+    /// <summary>The drawing canvas: 720×480 at Normal size on a 3:2 screen; smaller (so everything looks bigger) at Large
+    /// and Extra large, and as wide as the screen's shape allows.</summary>
+    public static int W { get; private set; } = 720;
+    public static int H { get; private set; } = 480;
+    private const int Cols = 6, Rows = 5, GridX = 14, GridY = 92;
+    /// <summary>A box slot's size: as big as fits in the left half of the canvas.</summary>
+    private static int Cell => Math.Max(30, Math.Min((H - GridY - 40) / Rows, (int)(W * 0.5 - GridX - 6) / Cols));
 
-    private static readonly SKColor Bg = new(0x10, 0x13, 0x28), Panel = new(0x1B, 0x20, 0x40), PanelHi = new(0x26, 0x2D, 0x58),
-        Text = SKColors.White, Dim = new(0x9A, 0xA3, 0xC7), Accent = new(0xEF, 0x53, 0x50), Green = new(0x3C, 0xB3, 0x71),
-        Gold = new(0xF2, 0xC1, 0x4E), VaultBlue = new(0x5C, 0x7C, 0xFA);
+    private static Palette Pal = Palette.Modern;
+    private static SKColor Bg => Pal.Bg;
+    private static SKColor Panel => Pal.Panel;
+    private static SKColor PanelHi => Pal.PanelHi;
+    private static SKColor Text => Pal.Text;
+    private static SKColor Dim => Pal.Dim;
+    private static SKColor Accent => Pal.Accent;
+    private static SKColor Green => Pal.Green;
+    private static SKColor Gold => Pal.Gold;
+    private static SKColor VaultBlue => Pal.VaultBlue;
+
+    private readonly Settings _settings;
+    private float _aspect = 1.5f;
+
+    /// <summary>Sets the canvas for a screen of this shape (width / height) and the chosen size and look.</summary>
+    public void Fit(float aspect)
+    {
+        _aspect = aspect is > 0.5f and < 3f ? aspect : 1.5f;
+        H = _settings.CanvasHeight;
+        W = Math.Max(440, (int)Math.Round(H * _aspect / 2) * 2);
+        Pal = _settings.Look == 1 ? Palette.Classic : Palette.Modern;
+    }
 
     private readonly SKTypeface _regular, _bold;
     private readonly string _assets;
@@ -47,6 +71,8 @@ internal sealed partial class HandheldApp
         _assets = assets;
         _vault = vault;
         _find = find;
+        _settings = Settings.Load(vault.Root);
+        Fit(_aspect);
         _regular = SKTypeface.FromFile(Path.Combine(assets, "Inter-Regular.otf")) ?? SKTypeface.Default;
         _bold = SKTypeface.FromFile(Path.Combine(assets, "Inter-Bold.otf")) ?? _regular;
     }
@@ -105,9 +131,9 @@ internal sealed partial class HandheldApp
                 _inVault = true;
                 _session = null;
                 break;
-            case Btn.Start: AskUpdate(); break;
+            case Btn.Start: SettingsMenu(); break;
             case Btn.B or Btn.Select:
-                Ask("Quit Pokémon Vault?", "", ("Quit", () => QuitRequested = true), ("Stay", () => { }));
+                Ask("Quit Boxkeeper?", "", ("Quit", () => QuitRequested = true), ("Stay", () => { }));
                 break;
         }
     }
@@ -132,6 +158,18 @@ internal sealed partial class HandheldApp
     private void PressBoxes(Btn b)
     {
         int boxes = _inVault ? _vault.Index.Boxes.Count : _session!.View.Boxes.Count;
+        if (_settings.Layout == 1)
+        {
+            // List: Up/Down move through the slots, Left/Right change box like L/R.
+            int n = !_inVault && _box < 0 ? 6 : Cols * Rows;
+            if (b is Btn.Up or Btn.Down)
+            {
+                _cursor = (_cursor + (b == Btn.Up ? n - 1 : 1)) % n;
+                return;
+            }
+            if (b is Btn.Left or Btn.Right)
+                b = b == Btn.Left ? Btn.L : Btn.R;
+        }
         switch (b)
         {
             case Btn.Left: _cursor = _cursor % Cols == 0 ? _cursor + Cols - 1 : _cursor - 1; break;
@@ -331,11 +369,34 @@ internal sealed partial class HandheldApp
         _status = "";
     }
 
+    /// <summary>True after a size or look change, so the program makes a new canvas.</summary>
+    public bool CanvasChanged { get; set; }
+
+    private void SettingsMenu(int index = 0)
+    {
+        var s = _settings;
+        void Cycle(Action change)
+        {
+            change();
+            s.Save();
+            Fit(_aspect);
+            CanvasChanged = true;
+        }
+        _overlay = new Overlay("Settings", "Size makes everything bigger on small screens. Changes apply at once and are remembered.",
+        [
+            ($"Size: {Settings.Sizes[s.Size]}", () => { Cycle(() => s.Size = (s.Size + 1) % 3); SettingsMenu(0); }),
+            ($"Layout: {Settings.Layouts[s.Layout]}", () => { Cycle(() => s.Layout = (s.Layout + 1) % 2); SettingsMenu(1); }),
+            ($"Look: {Settings.Looks[s.Look]}", () => { Cycle(() => s.Look = (s.Look + 1) % 2); SettingsMenu(2); }),
+            ("Check for updates", AskUpdate),
+            ("Close", () => { }),
+        ]) { Index = index };
+    }
+
     /// <summary>Work to run after the next frame is drawn (so "Downloading…" shows first).</summary>
     public Action? Pending { get; private set; }
 
     private void AskUpdate() =>
-        Ask("Update Pokémon Vault?", $"Checks GitHub ({Updater.Repo}) over Wi-Fi for a newer build. This is build {Updater.Installed}. Your saves and vault are not touched.",
+        Ask("Update Boxkeeper?", $"Checks GitHub ({Updater.Repo}) over Wi-Fi for a newer build. This is build {Updater.Installed}. Your saves and vault are not touched.",
             ("Check now", () =>
             {
                 _status = "Checking for an update…";
@@ -358,7 +419,7 @@ internal sealed partial class HandheldApp
                                     try
                                     {
                                         Updater.Stage(r);
-                                        _status = $"{r.Tag} downloaded. Quit and start Pokémon Vault again to use it.";
+                                        _status = $"{r.Tag} downloaded. Quit and start Boxkeeper again to use it.";
                                     }
                                     catch (Exception e) { _status = e.Message; }
                                 };
@@ -414,11 +475,11 @@ internal sealed partial class HandheldApp
     {
         Fill(c, 0, 0, W, 40, Panel);
         c.DrawCircle(22, 20, 9, Paint(Accent));
-        Label(c, "POKÉMON VAULT", 40, 27, 17, Text, bold: true);
+        Label(c, "BOXKEEPER", 40, 27, 17, Text, bold: true, maxW: W * 0.4f);
         if (_current != null && _session != null)
         {
             var v = _session.View;
-            Label(c, $"{_current.Title}  ·  {v.Trainer}  ·  {v.PlayTime}", W - 14, 26, 13, Dim, right: true);
+            Label(c, $"{_current.Title}  ·  {v.Trainer}  ·  {v.PlayTime}", W - 14, 26, 13, Dim, right: true, maxW: W * 0.55f);
         }
     }
 
@@ -429,7 +490,7 @@ internal sealed partial class HandheldApp
             : _evs != null ? (_evs.Ivs ? "Left/Right ±1   L 0   R 31   Y all 31   A done" : "Left/Right ±4   L none   R 252   A done")
             : _editor != null ? "A choose   Left/Right change   Y clear move   Start done   B back"
             : _bag != null ? "Left/Right ±1   X/Y ±10   L/R pocket   Start save bag   B back"
-            : _session == null && !_inVault ? "A open   X vault   Start update   B quit"
+            : _session == null && !_inVault ? "A open   X vault   Start settings   B quit"
             : _inVault ? "A put into save   X back to save   L/R box   B back"
             : "A edit / copy   X vault   L/R box   Start menu   B back";
         if (_session is { Dirty: true } s)
@@ -479,6 +540,11 @@ internal sealed partial class HandheldApp
             title = _box < 0 ? "PARTY" : v.Boxes[_box].Name.ToUpperInvariant();
         }
         var head = _inVault ? VaultBlue : Accent;
+        if (_settings.Layout == 1)
+        {
+            DrawList(c, slots, title, head, !_inVault && _box < 0 ? 6 : Cols * Rows);
+            return;
+        }
         Fill(c, GridX - 4, 50, Cols * Cell + 8, 34, Panel, 8);
         Label(c, "◀", GridX + 8, 72, 13, Dim);
         Label(c, "▶", GridX + Cols * Cell - 14, 72, 13, Dim);
@@ -497,7 +563,46 @@ internal sealed partial class HandheldApp
             if (i < slots.Length && slots[i] is { } m)
                 Sprite(c, m, x + 3, y + 5, Cell - 6, Cell - 10);
         }
-        Details(c, Selected(), 372, 50);
+        Details(c, Selected(), GridX + Cols * Cell + 16, 50);
+    }
+
+    /// <summary>List layout: one row per slot with picture, name, level, types and held item.</summary>
+    private void DrawList(SKCanvas c, MonRecord?[] slots, string title, SKColor head, int n)
+    {
+        Fill(c, 10, 50, W - 20, 32, Panel, 8);
+        Label(c, "◀", 24, 71, 13, Dim);
+        Label(c, "▶", W - 24, 71, 13, Dim, right: true);
+        Label(c, title, W / 2, 72, 15, head, bold: true, center: true);
+        int rowH = 46, top = 88, visible = Math.Max(1, (H - top - 36) / rowH);
+        int first = Math.Clamp(_cursor - visible / 2, 0, Math.Max(0, n - visible));
+        var map = !_inVault && _session != null ? _session.Map : IdMap.Retail;
+        for (int i = first; i < Math.Min(n, first + visible); i++)
+        {
+            int ry = top + (i - first) * rowH;
+            bool sel = i == _cursor;
+            Fill(c, 10, ry, W - 20, rowH - 4, sel ? PanelHi : Panel, 6);
+            if (sel)
+                Stroke(c, 10, ry, W - 20, rowH - 4, head, 6, 2);
+            if (!_inVault && _box >= 0 && _session!.IsPending(_box, i))
+                c.DrawCircle(W - 22, ry + 10, 4, Paint(Gold));
+            Label(c, $"{i + 1}", 30, ry + 27, 11, Dim, right: true);
+            if (i >= slots.Length || slots[i] is not { } m)
+            {
+                Label(c, "—", 92, ry + 27, 13, Dim);
+                continue;
+            }
+            Sprite(c, m, 38, ry + 1, 46, rowH - 6);
+            string name = m.IsEgg ? "Egg" : (m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName) + (m.IsShiny ? " ★" : "");
+            float half = (W - 100) * 0.45f;
+            Label(c, name, 92, ry + 19, 14, Text, bold: true, maxW: half);
+            Label(c, m.IsEgg ? "" : $"Lv {m.Level}  ·  {m.Nature}", 92, ry + 35, 11, Dim, maxW: half);
+            if (m.IsEgg)
+                continue;
+            var types = "";
+            try { types = map.Types(m); } catch (Exception) { }
+            Label(c, types, W - 28, ry + 19, 12, Gold, bold: true, right: true, maxW: W - 120 - half);
+            Label(c, m.HeldItemName.Length > 0 ? m.HeldItemName : "", W - 28, ry + 35, 11, Dim, right: true, maxW: W - 120 - half);
+        }
     }
 
     private void Details(SKCanvas c, MonRecord? m, int x, int y)
@@ -508,21 +613,26 @@ internal sealed partial class HandheldApp
             Label(c, "Empty slot", x + 16, y + 30, 14, Dim);
             return;
         }
-        Sprite(c, m, x + 8, y + 8, 102, 84);
+        int pw = W - x - 10;
+        int sw = Math.Clamp(pw / 3, 56, 102), sh = sw * 84 / 102;
+        Sprite(c, m, x + 8, y + 8, sw, sh);
+        int tx = x + sw + 16;
         string name = m.IsEgg ? "Egg" : m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName;
-        Label(c, name + (m.IsShiny ? " ★" : ""), x + 118, y + 30, 18, Text, bold: true, maxW: W - x - 140);
+        Label(c, name + (m.IsShiny ? " ★" : ""), tx, y + 30, 18, Text, bold: true, maxW: W - tx - 22);
         var types = "";
         try { types = (!_inVault && _session != null ? _session.Map : IdMap.Retail).Types(m); } catch (Exception) { }
-        Label(c, m.IsEgg ? "" : $"#{m.Species:000} {m.SpeciesName}  ·  Lv {m.Level}", x + 118, y + 48, 12, Dim, maxW: W - x - 140);
-        Label(c, $"{m.Nature}{(m.Gender is "M" ? " · male" : m.Gender is "F" ? " · female" : "")}  ·  OT {m.OtName}", x + 118, y + 82, 12, Dim, maxW: W - x - 140);
-        Label(c, types, x + 118, y + 65, 12, Gold, bold: true, maxW: W - x - 140);
-        Label(c, m.HeldItemName.Length > 0 ? $"Holds {m.HeldItemName}" : "No held item", x + 118, y + 99, 12, Dim, maxW: W - x - 140);
+        Label(c, m.IsEgg ? "" : $"#{m.Species:000} {m.SpeciesName}  ·  Lv {m.Level}", tx, y + 48, 12, Dim, maxW: W - tx - 22);
+        Label(c, $"{m.Nature}{(m.Gender is "M" ? " · male" : m.Gender is "F" ? " · female" : "")}  ·  OT {m.OtName}", tx, y + 82, 12, Dim, maxW: W - tx - 22);
+        Label(c, types, tx, y + 65, 12, Gold, bold: true, maxW: W - tx - 22);
+        Label(c, m.HeldItemName.Length > 0 ? $"Holds {m.HeldItemName}" : "No held item", tx, y + 99, 12, Dim, maxW: W - tx - 22);
 
-        int my = y + 124;
+        int my = Math.Max(y + 124, y + sh + 24);
         Label(c, "MOVES", x + 14, my, 11, Dim, bold: true);
         var map = !_inVault && _session != null ? _session.Map : IdMap.Retail;
         foreach (var mv in m.Moves.Where(s => s.Native != 0 || s.Move != 0).Take(4))
         {
+            if (my + 38 > H - 82)
+                break;
             my += 38;
             Label(c, mv.Name, x + 14, my - 14, 14, Text, bold: true, maxW: W - x - 40);
             MoveFacts? f = null;
@@ -530,13 +640,13 @@ internal sealed partial class HandheldApp
             Label(c, f?.Line ?? "", x + 14, my + 2, 11, Dim, maxW: W - x - 40);
         }
         int iy = H - 62;
-        Label(c, $"IVs {string.Join("/", m.Ivs)}   EVs {m.Evs.Sum()}   Friendship {m.Friendship}", x + 14, iy, 11, Dim);
+        Label(c, $"IVs {string.Join("/", m.Ivs)}   EVs {m.Evs.Sum()}   Friendship {m.Friendship}", x + 14, iy, 11, Dim, maxW: pw - 24);
     }
 
     private void DrawOverlay(SKCanvas c, Overlay o)
     {
         c.DrawRect(0, 0, W, H, Paint(new SKColor(0, 0, 0, 150)));
-        int w = 520, x = (W - w) / 2;
+        int w = Math.Min(520, W - 30), x = (W - w) / 2;
         var lines = Wrap(o.Body, 13, w - 40);
         int h = 70 + lines.Count * 18 + o.Options.Count * 38;
         int y = (H - h) / 2;
@@ -554,7 +664,7 @@ internal sealed partial class HandheldApp
         {
             bool sel = i == o.Index;
             Fill(c, x + 20, ly, w - 40, 32, sel ? Accent : PanelHi, 8);
-            Label(c, o.Options[i].Label, x + w / 2, ly + 21, 14, Text, bold: true, center: true);
+            Label(c, o.Options[i].Label, x + w / 2, ly + 21, 14, sel ? Pal.OnAccent : Text, bold: true, center: true, maxW: w - 50);
             ly += 38;
         }
     }
@@ -629,11 +739,13 @@ internal sealed partial class HandheldApp
     private SKPaint TextPaint(float size, SKColor col, bool bold) =>
         new() { Color = col, IsAntialias = true, TextSize = size, Typeface = bold ? _bold : _regular, SubpixelText = true };
 
-    private void Label(SKCanvas c, string s, float x, float y, float size, SKColor col, bool bold = false, bool center = false, bool right = false, float maxW = W - 20)
+    private void Label(SKCanvas c, string s, float x, float y, float size, SKColor col, bool bold = false, bool center = false, bool right = false, float maxW = 0)
     {
         if (string.IsNullOrEmpty(s))
             return;
         using var p = TextPaint(size, col, bold);
+        if (maxW <= 0)
+            maxW = W - 20;
         while (s.Length > 4 && p.MeasureText(s) > maxW)
             s = s[..^4] + "…";
         float w = p.MeasureText(s);

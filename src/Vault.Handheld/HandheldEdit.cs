@@ -69,7 +69,7 @@ internal sealed partial class HandheldApp
         }
     }
 
-    private const int PickVisible = 9;
+    private static int PickVisible => Math.Max(3, (H - 84 - 48) / 38);
 
     private void DrawPicker(SKCanvas c, Picker p)
     {
@@ -353,10 +353,12 @@ internal sealed partial class HandheldApp
         }
         rows.Add(("", e.Changed ? "Done: keep these changes" : "Done (nothing changed)", ""));
         int y = 120, rowH = 25;
-        for (int i = 0; i < rows.Count; i++)
+        int fit = Math.Max(4, (H - y - 36 - (e.Row >= RowMove && e.Row < RowDone ? 16 : 0)) / rowH);
+        int top = Math.Clamp(e.Row - fit / 2, 0, Math.Max(0, rows.Count - fit));
+        for (int i = top; i < Math.Min(rows.Count, top + fit); i++)
         {
             bool sel = i == e.Row;
-            int ry = y + i * rowH;
+            int ry = y + (i - top) * rowH;
             Fill(c, 20, ry, W - 40, rowH - 4, sel ? PanelHi : Bg, 6);
             if (sel)
                 Stroke(c, 20, ry, W - 40, rowH - 4, Accent, 6, 2);
@@ -411,7 +413,7 @@ internal sealed partial class HandheldApp
         var ev = v.Values;
         int full = v.Ivs ? 31 : 252;
         c.DrawRect(0, 0, W, H, Paint(new SKColor(0, 0, 0, 170)));
-        int x = 80, w = W - 160, y = 60, h = 7 * 34 + 70;
+        int w = Math.Min(560, W - 40), x = (W - w) / 2, h = 7 * 34 + 52, y = Math.Max(8, (H - h) / 2);
         Fill(c, x, y, w, h, Panel, 12);
         Stroke(c, x, y, w, h, Accent, 12, 2);
         Label(c, v.Ivs ? "Individual values (IVs)" : "Effort values (EVs)", x + 18, y + 28, 15, Text, bold: true);
@@ -420,7 +422,7 @@ internal sealed partial class HandheldApp
             Label(c, $"{total}/{MonEdit.MaxEvTotal}", x + w - 18, y + 28, 13, total == MonEdit.MaxEvTotal ? Gold : Dim, right: true, bold: true);
         for (int i = 0; i < 7; i++)
         {
-            int ry = y + 42 + i * 34;
+            int ry = y + 40 + i * 34;
             bool sel = i == v.Row;
             Fill(c, x + 10, ry, w - 20, 30, sel ? PanelHi : Panel, 6);
             if (sel)
@@ -430,11 +432,12 @@ internal sealed partial class HandheldApp
                 Label(c, "Done", x + w / 2, ry + 20, 14, Green, bold: true, center: true);
                 continue;
             }
+            int vx = x + (int)(w * 0.30f), bx = x + (int)(w * 0.52f), bw = w - (bx - x) - 24;
             Label(c, EvNames[i], x + 24, ry + 20, 13, Dim, bold: true);
-            Label(c, $"◀ {ev[i]} ▶", x + 150, ry + 20, 14, Text, bold: true);
-            Fill(c, x + 240, ry + 11, 160, 8, Bg, 4);
+            Label(c, $"◀ {ev[i]} ▶", vx, ry + 20, 14, Text, bold: true);
+            Fill(c, bx, ry + 11, bw, 8, Bg, 4);
             if (ev[i] > 0)
-                Fill(c, x + 240, ry + 11, Math.Max(4, 160 * ev[i] / full), 8, ev[i] >= full ? Gold : Accent, 4);
+                Fill(c, bx, ry + 11, Math.Max(4, bw * ev[i] / full), 8, ev[i] >= full ? Gold : Accent, 4);
         }
     }
 

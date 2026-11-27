@@ -38,6 +38,12 @@ internal static class Program
         var assets = Path.Combine(AppContext.BaseDirectory, "assets");
         var app = new HandheldApp(assets, VaultStore.Open(vaultDir), () => SaveFinder.Find(saves, roms));
 
+        // --ports-entry DIR: set up the Ports-menu entry as if the program were in DIR (for testing).
+        if (Opt(args, "ports-entry") is { } pe)
+        {
+            Console.WriteLine(PortsEntry.Run(pe));
+            return 0;
+        }
         // --update-check: what the Start > Update item would find, without downloading.
         if (args.Contains("--update-check"))
         {
@@ -80,6 +86,9 @@ internal static class Program
         }
         if (Opt(args, "screenshot") is { } shot)
         {
+            // --screen 640x480: lay out for that screen's shape, as on another handheld.
+            if (Opt(args, "screen") is { } scr && scr.Split('x') is [var sw0, var sh0])
+                app.Fit(float.Parse(sw0) / float.Parse(sh0));
             app.Scan();
             foreach (var k in (Opt(args, "keys") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
                 app.Press(Enum.Parse<Btn>(k, ignoreCase: true));
@@ -91,6 +100,8 @@ internal static class Program
             Console.WriteLine($"wrote {shot}");
             return 0;
         }
+        if (Directory.Exists("/userdata"))
+            Console.WriteLine("ports entry: " + PortsEntry.Run(AppContext.BaseDirectory));
         return Run(app);
     }
 
@@ -104,9 +115,9 @@ internal static class Program
         var db = Path.Combine(AppContext.BaseDirectory, "gamecontrollerdb.txt");
         if (File.Exists(db))
             Sdl.SDL_GameControllerAddMappingsFromRW(Sdl.SDL_RWFromFile(db, "rb"), 1);
-        var window = Sdl.SDL_CreateWindow("Pokémon Vault", 0, 0, HandheldApp.W, HandheldApp.H, Sdl.WindowFullscreenDesktop | Sdl.WindowShown);
+        var window = Sdl.SDL_CreateWindow("Boxkeeper", 0, 0, HandheldApp.W, HandheldApp.H, Sdl.WindowFullscreenDesktop | Sdl.WindowShown);
         if (window == IntPtr.Zero)
-            window = Sdl.SDL_CreateWindow("Pokémon Vault", 0, 0, HandheldApp.W, HandheldApp.H, Sdl.WindowShown);
+            window = Sdl.SDL_CreateWindow("Boxkeeper", 0, 0, HandheldApp.W, HandheldApp.H, Sdl.WindowShown);
         var renderer = Sdl.SDL_CreateRenderer(window, -1, Sdl.RendererAccelerated);
         if (renderer == IntPtr.Zero)
             renderer = Sdl.SDL_CreateRenderer(window, -1, Sdl.RendererSoftware);
@@ -116,16 +127,34 @@ internal static class Program
             return 1;
         }
         Sdl.SDL_ShowCursor(0);
-        Sdl.SDL_RenderSetLogicalSize(renderer, HandheldApp.W, HandheldApp.H);
-        var texture = Sdl.SDL_CreateTexture(renderer, Sdl.PixelFormatArgb8888, Sdl.TextureAccessStreaming, HandheldApp.W, HandheldApp.H);
+        // Fit the canvas to the screen's shape (4:3, 3:2, 16:9…) so nothing is letterboxed or stretched.
+        Sdl.SDL_GetWindowSize(window, out int sw, out int sh);
+        if (sw > 0 && sh > 0)
+            app.Fit((float)sw / sh);
+        IntPtr texture = IntPtr.Zero;
+        SKBitmap? bmp = null;
+        void Canvas()
+        {
+            if (texture != IntPtr.Zero)
+                Sdl.SDL_DestroyTexture(texture);
+            bmp?.Dispose();
+            Sdl.SDL_RenderSetLogicalSize(renderer, HandheldApp.W, HandheldApp.H);
+            texture = Sdl.SDL_CreateTexture(renderer, Sdl.PixelFormatArgb8888, Sdl.TextureAccessStreaming, HandheldApp.W, HandheldApp.H);
+            bmp = new SKBitmap(new SKImageInfo(HandheldApp.W, HandheldApp.H, SKColorType.Bgra8888, SKAlphaType.Premul));
+        }
+        Canvas();
         OpenPads();
 
-        using var bmp = new SKBitmap(new SKImageInfo(HandheldApp.W, HandheldApp.H, SKColorType.Bgra8888, SKAlphaType.Premul));
         void Present()
         {
-            using (var c = new SKCanvas(bmp))
+            if (app.CanvasChanged || bmp!.Width != HandheldApp.W || bmp.Height != HandheldApp.H)
+            {
+                app.CanvasChanged = false;
+                Canvas();
+            }
+            using (var c = new SKCanvas(bmp!))
                 app.Draw(c);
-            Sdl.SDL_UpdateTexture(texture, IntPtr.Zero, bmp.GetPixels(), bmp.RowBytes);
+            Sdl.SDL_UpdateTexture(texture, IntPtr.Zero, bmp!.GetPixels(), bmp.RowBytes);
             Sdl.SDL_RenderClear(renderer);
             Sdl.SDL_RenderCopy(renderer, texture, IntPtr.Zero, IntPtr.Zero);
             Sdl.SDL_RenderPresent(renderer);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds "Pokemon Vault.app" (self-contained, Apple Silicon by default) and zips it.
+# Builds "Boxkeeper.app" (self-contained, Apple Silicon by default) and zips it.
 #   tools/make_mac_app.sh [osx-arm64|osx-x64] [OUTDIR]
 # Works on Linux or a Mac. The .NET apphost comes ad-hoc signed; on a Mac this
 # script also re-signs the whole bundle ad-hoc.
@@ -9,7 +9,7 @@ APPVER=$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" "$(dirname "$0")/../src/V
 OUT=${2:-dist}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)
-APP="$OUT/Pokemon Vault.app"
+APP="$OUT/Boxkeeper.app"
 PUB=$(mktemp -d)
 
 dotnet publish "$ROOT/src/Vault.App" -c Release -r "$RID" --self-contained -o "$PUB" -p:DebugType=none
@@ -23,8 +23,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Pokemon Vault</string>
-  <key>CFBundleDisplayName</key><string>Pokémon Vault</string>
+  <key>CFBundleName</key><string>Boxkeeper</string>
+  <key>CFBundleDisplayName</key><string>Boxkeeper</string>
   <key>CFBundleIdentifier</key><string>com.mayob123.pokemonvault</string>
   <key>CFBundleExecutable</key><string>PokemonVault</string>
   <key>CFBundleIconFile</key><string>PokemonVault</string>
@@ -41,6 +41,6 @@ chmod +x "$APP/Contents/MacOS/PokemonVault"
 if command -v codesign >/dev/null; then
   codesign --force --deep -s - "$APP"
 fi
-(cd "$OUT" && rm -f "Pokemon-Vault-$RID-$VERSION.zip" && zip -qry "Pokemon-Vault-$RID-$VERSION.zip" "Pokemon Vault.app")
+(cd "$OUT" && rm -f "Boxkeeper-$RID-$VERSION.zip" && zip -qry "Boxkeeper-$RID-$VERSION.zip" "Boxkeeper.app")
 rm -rf "$PUB"
-echo "$OUT/Pokemon-Vault-$RID-$VERSION.zip"
+echo "$OUT/Boxkeeper-$RID-$VERSION.zip"

@@ -22,6 +22,7 @@ internal static class Sdl
     [DllImport(Lib)] public static extern IntPtr SDL_CreateRenderer(IntPtr window, int index, uint flags);
     [DllImport(Lib)] public static extern int SDL_RenderSetLogicalSize(IntPtr renderer, int w, int h);
     [DllImport(Lib)] public static extern IntPtr SDL_CreateTexture(IntPtr renderer, uint format, int access, int w, int h);
+    [DllImport(Lib)] public static extern void SDL_DestroyTexture(IntPtr texture);
     [DllImport(Lib)] public static extern int SDL_UpdateTexture(IntPtr texture, IntPtr rect, IntPtr pixels, int pitch);
     [DllImport(Lib)] public static extern int SDL_RenderClear(IntPtr renderer);
     [DllImport(Lib)] public static extern int SDL_RenderCopy(IntPtr renderer, IntPtr texture, IntPtr src, IntPtr dst);

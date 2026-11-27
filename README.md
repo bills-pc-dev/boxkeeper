@@ -1,7 +1,8 @@
-# Pokémon Vault
+<p align="center"><img src="docs/boxkeeper-logo.png" alt="Boxkeeper" width="420"></p>
+
 
 A home for all your Pokémon, across every game you play: GBA cartridges, DS games, emulators, handhelds and ROM
-hacks. Keep them in one vault, move them between games, edit them, and see which copy of a save is newest.
+hacks. Keep them in one place, move them between games, edit them, and see which copy of a save is newest.
 Think of PKSM, but for a Mac and for Linux handhelds such as the Anbernic, built on
 [PKHeX.Core](https://github.com/kwsch/PKHeX).
 
@@ -9,8 +10,8 @@ Think of PKSM, but for a Mac and for Linux handhelds such as the Anbernic, built
 
 | File | For |
 |---|---|
-| `Pokemon-Vault-mac.zip` | Apple Silicon Macs (macOS 12 or newer) |
-| `Pokemon-Vault-knulli.zip` | Anbernic and other arm64 handhelds running Knulli (PortMaster) |
+| `Boxkeeper-mac.zip` | Apple Silicon Macs (macOS 12 or newer) |
+| `Boxkeeper-knulli.zip` | Anbernic and other arm64 handhelds running Knulli |
 
 No ROMs, saves or game data are included. You bring your own.
 
@@ -35,10 +36,10 @@ No ROMs, saves or game data are included. You bring your own.
 
 ### Mac
 
-1. Unzip `Pokemon-Vault-mac.zip` and move **Pokemon Vault.app** to Applications.
+1. Unzip `Boxkeeper-mac.zip` and move **Boxkeeper.app** to Applications.
 2. The app isn't notarised, so run this once in Terminal, otherwise macOS says it is damaged:
    ```
-   xattr -cr "/Applications/Pokemon Vault.app"
+   xattr -cr "/Applications/Boxkeeper.app"
    ```
 3. Open it, choose **Games**, and point each game at its save (and a hack at its ROM).
 
@@ -46,12 +47,18 @@ The vault lives in `~/PokemonVault`, outside Documents, so iCloud doesn't sync i
 
 ### Anbernic (Knulli)
 
-1. If Pokémon Vault is running on the handheld, close it.
-2. Unzip `Pokemon-Vault-knulli.zip` into `roms/ports/` on the SD card, or over the network share
+1. If Boxkeeper is running on the handheld, close it.
+2. Unzip `Boxkeeper-knulli.zip` into `roms/ports/` on the SD card, or over the network share
    (Finder > Go > Connect to Server > `smb://` and the handheld's address).
-3. It appears under **Ports > Pokemon Vault**. The handheld finds saves in RetroArch's and DraStic's folders, in PokeDaisy's, and next to the ROMs.
+3. It appears under **Ports > Boxkeeper** (with its artwork after *Update gamelists*). The handheld finds saves in RetroArch's and DraStic's folders, in PokeDaisy's, and next to the ROMs.
 
-**Updates:** on the list of saves, press **Start** and choose Check now. With Wi-Fi on, Vault downloads the newest release from this page and puts it in the next time you start it.
+**Settings** (Start on the list of saves):
+- **Size**: Normal, Large or Extra large. Makes everything bigger on small screens. Boxkeeper also fits itself to the screen's shape (4:3, 3:2, 16:9).
+- **Layout**: Grid (box slots with a details panel) or List (one row per Pokémon).
+- **Look**: Modern (dark) or Classic PC (light).
+- **Check for updates**: with Wi-Fi on, downloads the newest release from this page and puts it in the next time you start Boxkeeper.
+
+<p align="center"><img src="docs/handheld-grid.png" width="45%"> <img src="docs/handheld-classic-list.png" width="40%"></p>
 
 Controls: D-pad to move, **A** to edit or copy, **X** to switch to the vault, **B** back, **L/R** change box, **Start** for the menu (Save, Bag, Undo). Nothing is written until you choose Save, and the old save is backed up first in `PokemonVault/backups`.
 

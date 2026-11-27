@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <!-- Inter (SIL Open Font License) and PKHeX's sprites (GPLv3), copied next to the program. -->
+    <Content Include="Assets\ports\*.png" CopyToOutputDirectory="PreserveNewest" Link="assets\ports\%(Filename)%(Extension)" />
     <Content Include="Assets\*.otf" CopyToOutputDirectory="PreserveNewest" Link="assets\%(Filename)%(Extension)" />
     <Content Include="..\Vault.App\Assets\sprites\**\*.png" Exclude="..\Vault.App\Assets\sprites\item\**" CopyToOutputDirectory="PreserveNewest" Link="assets\sprites\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
