@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
-  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mayob123/boxkeeper"></a>
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/bills-pc-dev/boxkeeper"></a>
 </p>
 
 Boxkeeper is a Pokémon storage and save editor for the **Mac** and for **Linux handhelds** (Anbernic and others

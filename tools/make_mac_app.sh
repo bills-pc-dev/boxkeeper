@@ -25,7 +25,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>Boxkeeper</string>
   <key>CFBundleDisplayName</key><string>Boxkeeper</string>
-  <key>CFBundleIdentifier</key><string>com.mayob123.pokemonvault</string>
+  <key>CFBundleIdentifier</key><string>io.github.bills-pc-dev.boxkeeper</string>
   <key>CFBundleExecutable</key><string>PokemonVault</string>
   <key>CFBundleIconFile</key><string>PokemonVault</string>
   <key>CFBundlePackageType</key><string>APPL</string>
