@@ -14,11 +14,11 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [x] Handheld settings: size, grid or list layout, Modern or Classic PC look, any screen shape
 - [x] Updates over Wi-Fi on the handheld
 - [x] Legality on every Pokémon: a red ✕ on the box, a Legal / Not legal chip and the reason (retail games)
+- [x] Trade evolutions in the Mac editor (Kadabra, Onix with a Metal Coat, Clamperl…), item used up as in the games
 - [x] Saves… screen on the Mac (every copy of a save, which is newest) and vault sync with a handheld
 
 ## Next
 
-- [ ] Trade evolutions (evolve a Pokémon that needs a trade, as if traded)
 - [ ] DS games: living dex helper and event Pokémon
 - [ ] DS games: TM lists in the move picker
 - [ ] Typing nicknames on the handheld

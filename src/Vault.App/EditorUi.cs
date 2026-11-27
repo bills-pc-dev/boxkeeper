@@ -118,6 +118,19 @@ public sealed partial class MainWindow
             b.ValueChanged += (_, _) => UpdateTotal();
         UpdateTotal();
         var problems = new TextBlock { Foreground = Red, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        // Trade evolutions: a tick box per one this species has in its own game (most have none).
+        var evolutions = TradeEvolution.Options(pk);
+        var evolveBoxes = evolutions.Select(o => new CheckBox
+        {
+            Content = T(o.ItemName.Length == 0 ? $"Evolve into {o.ToName} (as if traded)"
+                : o.Ready ? $"Evolve into {o.ToName} (as if traded; uses its {o.ItemName})"
+                : $"Evolve into {o.ToName}: hold a {o.ItemName} first", 13, FontWeight.SemiBold, o.Ready ? null : Dim),
+            IsEnabled = o.Ready,
+        }).ToList();
+        var evolvePanel = new StackPanel { Spacing = 4, IsVisible = evolveBoxes.Count > 0 };
+        evolvePanel.Children.AddRange(evolveBoxes);
+        foreach (var cb in evolveBoxes)
+            cb.IsCheckedChanged += (_, _) => { if (cb.IsChecked == true) foreach (var other in evolveBoxes) if (other != cb) other.IsChecked = false; };
 
         MonEdit Build()
         {
@@ -144,6 +157,9 @@ public sealed partial class MainWindow
                     mv.Add(own);
             }
             e.Moves = mv.ToArray();
+            for (int i = 0; i < evolveBoxes.Count; i++)
+                if (evolveBoxes[i].IsChecked == true)
+                    e.EvolveTo = evolutions[i].To;
             return e;
         }
 
@@ -224,6 +240,7 @@ public sealed partial class MainWindow
             Children =
             {
                 header,
+                evolvePanel,
                 cols,
                 Wrap("Nature and shiny live in the PID in Generation 3, so changing them gives it a new PID (same gender). Edits wait for Save.", 11),
                 problems,

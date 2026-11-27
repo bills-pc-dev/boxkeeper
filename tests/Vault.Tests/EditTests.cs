@@ -72,4 +72,25 @@ public class EditTests
         Assert.True(m.ChecksumOk);
         Assert.Throws<InvalidOperationException>(() => s.StageNew((ushort)Species.Sylveon, 5, 0, 4));
     }
+
+    [Fact]
+    public void TradeEvolvesKadabraAndOnixWithMetalCoat()
+    {
+        var (path, s, b) = Fr(TestSaves.Mon(64, 135, [93]), TestSaves.Mon(95, 135, [33]));
+        Assert.Equal(65, s.GetPk(0, 0)!.Species == 64 ? TradeEvolution.Options(s.GetPk(0, 0)!).Single().To : 0);
+        s.StageEdit(0, 0, new MonEdit { EvolveTo = 65 });
+
+        var onix = TradeEvolution.Options(s.GetPk(0, 1)!).Single();
+        Assert.False(onix.Ready);
+        Assert.Throws<InvalidOperationException>(() => s.StageEdit(0, 1, new MonEdit { EvolveTo = 208 }));
+        s.StageEdit(0, 1, new MonEdit { HeldItem = 233 });
+        s.StageEdit(0, 1, new MonEdit { EvolveTo = 208 });
+        s.Commit(b);
+
+        var save = SaveOpener.Open(path);
+        var a = save.Boxes[0].Slots[0]!;
+        var st = save.Boxes[0].Slots[1]!;
+        Assert.Equal((65, "TEST"), (a.Species, a.Nickname));   // a nickname stays
+        Assert.Equal((208, 0), (st.Species, (int)st.HeldItem));
+    }
 }

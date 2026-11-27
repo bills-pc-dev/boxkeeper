@@ -20,6 +20,7 @@ public sealed class MonEdit
     public int[]? Ivs { get; set; }              // HP, Atk, Def, Spe, SpA, SpD
     public int[]? Evs { get; set; }
     public int? Friendship { get; set; }
+    public ushort? EvolveTo { get; set; }        // national species, by trade (see TradeEvolution)
 
     public const int MaxEvTotal = 510;
 
@@ -54,6 +55,8 @@ public sealed class MonEdit
         var problems = Problems(pk);
         if (problems.Count > 0)
             throw new InvalidOperationException(string.Join(" ", problems));
+        if (EvolveTo is { } evo)
+            TradeEvolution.Evolve(pk, evo);
 
         if (Nickname != null && !(pk.SpeciesInternal >= IdMap.Foreign && Nickname.Trim().Length == 0))
         {
@@ -128,6 +131,8 @@ public sealed class MonEdit
         var problems = ModernProblems(pk);
         if (problems.Count > 0)
             throw new InvalidOperationException(string.Join(" ", problems));
+        if (EvolveTo is { } evo)
+            TradeEvolution.Evolve(pk, evo);
         if (Nickname != null && !pk.IsEgg)
         {
             var nick = Nickname.Trim();

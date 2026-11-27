@@ -110,7 +110,7 @@ public sealed class SaveSession
         if (edit.Moves != null && !preview.Moves.Select(x => x.Native).Where(x => x != 0)
                 .SequenceEqual(edit.Moves.Where(x => x != 0).Select(x => Target.Map.MoveFromPk(x))))
             throw new InvalidOperationException("The moves didn't come out as chosen, so nothing was changed. Please tell Claude which moves you picked.");
-        if (!preview.ChecksumOk || preview.IsEgg != pk.IsEgg || (previous != null && preview.Species != previous.Species))
+        if (!preview.ChecksumOk || preview.IsEgg != pk.IsEgg || (previous != null && preview.Species != (edit.EvolveTo ?? previous.Species)))
             throw new InvalidOperationException("The edit didn't read back correctly, so nothing was changed.");
         var change = new Change("edit", previous ?? preview, box, slot, preview, previous, pk.Clone());
         _changes.Add(change);
