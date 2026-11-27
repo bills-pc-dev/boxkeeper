@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Vault.App/Vault.App.csproj" />
+    <Project Path="src/Vault.Cli/Vault.Cli.csproj" />
+    <Project Path="src/Vault.Core/Vault.Core.csproj" />
+    <Project Path="src/Vault.Handheld/Vault.Handheld.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vault.Tests/Vault.Tests.csproj" />
+  </Folder>
+</Solution>

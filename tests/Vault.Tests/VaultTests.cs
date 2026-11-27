@@ -1,0 +1,109 @@
+using PKHeX.Core;
+using Vault.Core;
+
+namespace Vault.Tests;
+
+public class VaultTests
+{
+    private static OpenedSave FireRedWith(string dir, params PK3[] box)
+    {
+        var path = Path.Combine(dir, "firered3ds.sav");
+        File.WriteAllBytes(path, TestSaves.FireRed([], box));
+        return SaveOpener.Open(path);
+    }
+
+    [Fact]
+    public void CopyWritesJsonAndPk3AndRefusesDuplicates()
+    {
+        var dir = TestSaves.TempDir();
+        var s = FireRedWith(dir, TestSaves.Mon(25, 135, [84]));
+        var v = VaultStore.Open(Path.Combine(dir, "vault"));
+        var (box, slot, uid) = v.Add(s.Boxes[0].Slots[0]!);
+        Assert.Equal((0, 0), (box, slot));
+        Assert.True(File.Exists(Path.Combine(v.Root, "mons", uid + ".json")));
+
+        // The .pk3 is what PKHeX opens: same mon back.
+        var pk3 = File.ReadAllBytes(Path.Combine(v.Root, "mons", uid + ".pk3"));
+        var pk = new PK3(pk3);
+        Assert.Equal((ushort)Species.Pikachu, pk.Species);
+        Assert.True(pk.ChecksumValid);
+
+        Assert.Throws<InvalidOperationException>(() => v.Add(s.Boxes[0].Slots[0]!));
+
+        // Reopening reads the same index.
+        var again = VaultStore.Open(v.Root);
+        Assert.Equal(uid, again.Index.Boxes[0].Slots[0]);
+        Assert.Equal("Pikachu", again.Get(uid).SpeciesName);
+    }
+
+    [Fact]
+    public void HackOnlyMonsKeepRawBytesButNoPk3()
+    {
+        var dir = TestSaves.TempDir();
+        var path = Path.Combine(dir, "hns3ds.sav");
+        var sylveon = TestSaves.Stored(TestSaves.Mon(444, 8000, [366]));
+        File.WriteAllBytes(path, TestSaves.Hns("LYRA", [], [(0, 0, sylveon)]));
+        var v = VaultStore.Open(Path.Combine(dir, "vault"));
+        var (_, _, uid) = v.Add(SaveOpener.Open(path).Boxes[0].Slots[0]!);
+        Assert.False(File.Exists(Path.Combine(v.Root, "mons", uid + ".pk3")));
+        Assert.Equal(sylveon, Convert.FromBase64String(v.Get(uid).RawBase64));
+    }
+
+    [Fact]
+    public void BackupsAreKeptPrunedAndRestorable()
+    {
+        var dir = TestSaves.TempDir();
+        var save = Path.Combine(dir, "firered3ds.sav");
+        File.WriteAllBytes(save, [1, 2, 3]);
+        var store = new BackupStore(Path.Combine(dir, "vault")) { Keep = 3 };
+        var t = new DateTime(2026, 11, 16, 9, 0, 0);
+        string first = store.Backup(save, "firered3ds", t);
+        for (int i = 1; i <= 4; i++)
+            store.Backup(save, "firered3ds", t.AddMinutes(i));
+        Assert.Equal(3, store.List("firered3ds").Count);
+        Assert.False(File.Exists(first));
+
+        var keep = store.List("firered3ds")[0];
+        File.WriteAllBytes(save, [9, 9]);
+        var safety = store.Restore(keep, save, "firered3ds");
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(save));
+        Assert.Equal([9, 9], File.ReadAllBytes(safety));
+    }
+}
+
+public class VaultSyncTests
+{
+    [Fact]
+    public void TwoVaultsEndUpWithTheSamePokemon()
+    {
+        var dir = TestSaves.TempDir();
+        var path = Path.Combine(dir, "fr.sav");
+        File.WriteAllBytes(path, TestSaves.FireRed([], [TestSaves.Mon(25, 135, [84], pid: 1), TestSaves.Mon(1, 135, [33], pid: 2), TestSaves.Mon(4, 135, [10], pid: 3)]));
+        var save = SaveOpener.Open(path);
+        var mac = VaultStore.Open(Path.Combine(dir, "mac"));
+        var hand = VaultStore.Open(Path.Combine(dir, "anbernic"));
+        mac.Add(save.Boxes[0].Slots[0]!);
+        mac.Add(save.Boxes[0].Slots[1]!);
+        hand.Add(save.Boxes[0].Slots[1]!);
+        hand.Add(save.Boxes[0].Slots[2]!);
+        var r = VaultSync.Merge(mac, hand);
+        Assert.Equal((1, 1), (r.ToHere, r.ToThere));
+        Assert.Equal(3, mac.Occupied().Count());
+        Assert.Equal(3, hand.Occupied().Count());
+        Assert.Equal((0, 0), (VaultSync.Merge(mac, hand).ToHere, VaultSync.Merge(mac, hand).ToThere));
+    }
+
+    [Fact]
+    public void AnbernicShareIsFoundWithItsSaves()
+    {
+        var vols = TestSaves.TempDir();
+        var share = Path.Combine(vols, "share");
+        foreach (var d in new[] { "roms/gba", "saves/gba", "saves/nds", "system" })
+            Directory.CreateDirectory(Path.Combine(share, d));
+        File.WriteAllBytes(Path.Combine(share, "saves/gba/Pokemon Odyssey.srm"), new byte[16]);
+        File.WriteAllBytes(Path.Combine(share, "saves/nds/Pokemon HeartGold.dsv"), new byte[16]);
+        Assert.Equal(share, Anbernic.Mounted(vols));
+        Assert.Single(Anbernic.FindSave(share, "/Users/me/saves/Pokemon Odyssey.sav"));
+        Assert.Single(Anbernic.FindSave(share, "pokemon heartgold.nds"));
+    }
+}

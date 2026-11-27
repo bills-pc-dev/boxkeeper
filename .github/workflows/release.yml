@@ -1,0 +1,54 @@
+# Builds the Mac app and the Anbernic (Knulli) build and attaches both zips to a GitHub release.
+# Runs when a version tag is pushed (v0.9.1, v1.0, …) or by hand from the Actions tab.
+# Linux runner only: both builds cross-compile, so no macOS minutes are used.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to release, e.g. v0.9.1 (made on the current commit if it doesn't exist)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Tools
+        run: pip install pillow
+      - name: Test
+        run: dotnet test tests/Vault.Tests
+      - name: Build Mac app
+        run: |
+          tools/make_mac_app.sh osx-arm64 out/mac
+          mv out/mac/Pokemon-Vault-osx-arm64-*.zip out/Pokemon-Vault-mac.zip
+      - name: Build Anbernic (Knulli)
+        run: |
+          tools/make_knulli_port.sh out/knulli
+          (cd out/knulli && zip -qry ../Pokemon-Vault-knulli.zip .)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          cat > out/notes.md <<NOTES
+          Build $(git rev-parse --short HEAD).
+
+          - **Pokemon-Vault-mac.zip**: Apple Silicon Mac. Unzip, then once in Terminal: \`xattr -cr "Pokemon Vault.app"\` (it isn't notarised).
+          - **Pokemon-Vault-knulli.zip**: Anbernic with Knulli. Close Vault on it, then unzip into \`roms/ports/\` on the share or SD card (keeps your vault and saves).
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/Pokemon-Vault-mac.zip out/Pokemon-Vault-knulli.zip --clobber
+          else
+            gh release create "$TAG" out/Pokemon-Vault-mac.zip out/Pokemon-Vault-knulli.zip --target "$GITHUB_SHA" --title "Pokémon Vault $TAG" --notes-file out/notes.md
+          fi

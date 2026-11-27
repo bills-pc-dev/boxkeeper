@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Version>0.1</Version>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>PokemonVaultHandheld</AssemblyName>
+    <RootNamespace>Vault.Handheld</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Inter (SIL Open Font License) and PKHeX's sprites (GPLv3), copied next to the program. -->
+    <Content Include="Assets\*.otf" CopyToOutputDirectory="PreserveNewest" Link="assets\%(Filename)%(Extension)" />
+    <Content Include="..\Vault.App\Assets\sprites\**\*.png" Exclude="..\Vault.App\Assets\sprites\item\**" CopyToOutputDirectory="PreserveNewest" Link="assets\sprites\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

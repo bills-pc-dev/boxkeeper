@@ -1,0 +1,75 @@
+using PKHeX.Core;
+using Vault.Core;
+
+namespace Vault.Tests;
+
+public class EditTests
+{
+    private static (string Path, SaveSession S, BackupStore B) Fr(params PK3[] box)
+    {
+        var dir = TestSaves.TempDir();
+        var path = Path.Combine(dir, "fr.sav");
+        File.WriteAllBytes(path, TestSaves.FireRed([TestSaves.Mon(25, 135, [84])], box));
+        return (path, SaveSession.Open(path), new BackupStore(Path.Combine(dir, "vault")));
+    }
+
+    [Fact]
+    public void EditsBoxMonAndWritesOnSave()
+    {
+        var (path, s, b) = Fr(TestSaves.Mon(1, 135, [33], pid: 0x01020304));
+        var edit = new MonEdit
+        {
+            Nickname = "Bulby", Level = 30, Nature = Nature.Modest, Shiny = true, HeldItem = 234,
+            Moves = [(ushort)Move.RazorLeaf, (ushort)Move.SleepPowder], Ivs = [31, 0, 31, 31, 31, 31], Evs = [252, 0, 4, 0, 252, 0], Friendship = 255,
+        };
+        s.StageEdit(0, 0, edit);
+        var before = SaveOpener.Open(path).Boxes[0].Slots[0]!;
+        Assert.Equal(5, before.Level);
+
+        s.Commit(b);
+        var m = SaveOpener.Open(path).Boxes[0].Slots[0]!;
+        Assert.Equal(("Bulby", 30, "Modest", true), (m.Nickname, m.Level, m.Nature, m.IsShiny));
+        Assert.Equal("Leftovers", m.HeldItemName);
+        Assert.Equal(["Razor Leaf", "Sleep Powder"], m.Moves.Select(x => x.Name));
+        Assert.Equal([31, 0, 31, 31, 31, 31], m.Ivs);
+        Assert.Equal(255, m.Friendship);
+        Assert.Equal(before.Gender, m.Gender);
+        Assert.Empty(m.Warnings);
+    }
+
+    [Fact]
+    public void EditsPartyMonWithStats()
+    {
+        var (path, s, b) = Fr();
+        s.StageEdit(SaveSession.Party, 0, new MonEdit { Level = 50 });
+        s.Commit(b);
+        var m = SaveOpener.Open(path).Party[0];
+        Assert.Equal(50, m.Level);
+    }
+
+    [Fact]
+    public void RefusesBadEditsAndUndoes()
+    {
+        var (_, s, _) = Fr(TestSaves.Mon(1, 135, [33]));
+        Assert.Throws<InvalidOperationException>(() => s.StageEdit(0, 0, new MonEdit { Evs = [255, 255, 255, 0, 0, 0] }));
+        s.StageEdit(0, 0, new MonEdit { Level = 40 });
+        Assert.Equal(40, s.View.Boxes[0].Slots[0]!.Level);
+        s.Undo();
+        Assert.Equal(5, s.View.Boxes[0].Slots[0]!.Level);
+    }
+
+    [Fact]
+    public void InjectorMakesACaughtLookingMon()
+    {
+        var (path, s, b) = Fr();
+        s.StageNew((ushort)Species.Mewtwo, 70, 0, 3);
+        s.Commit(b);
+        var save = SaveOpener.Open(path);
+        var m = save.Boxes[0].Slots[3]!;
+        Assert.Equal((Species.Mewtwo, 70), ((Species)m.Species, m.Level));
+        Assert.Equal((save.Trainer, save.Tid), (m.OtName, m.Tid));
+        Assert.NotEmpty(m.Moves);
+        Assert.True(m.ChecksumOk);
+        Assert.Throws<InvalidOperationException>(() => s.StageNew((ushort)Species.Sylveon, 5, 0, 4));
+    }
+}

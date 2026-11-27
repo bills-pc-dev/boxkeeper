@@ -1,0 +1,95 @@
+# poke-em-on: the Pokémon vault
+
+A PKSM-like tool for every Pokémon save: retail GB/GBC/GBA games, our
+3DS ports, and (later) popular ROM hacks. Store Pokémon in one vault, move them
+between games, edit them. Built on [PKHeX.Core](https://github.com/kwsch/PKHeX).
+
+
+
+## Status: first milestone
+
+| Piece | State |
+|---|---|
+| `Vault.Core` library on PKHeX.Core 26.10.18 (.NET 10) | ✓ |
+| Read retail saves (anything PKHeX reads, Gen 1-9) | ✓ |
+| Read FireRed 3DS (`firered3ds.sav`) | ✓ |
+| Read Sword & Shield 3DS (`swsh3ds.sav`) | ✓ Kanto mons; Galar species need the build's species table (`--table`) |
+| Read Heart & Soul 3DS (`hns3ds.sav`: 4084-byte sectors, 15 boxes, Gen 4+ ids) | ✓ synthetic saves; Sylveon, Bloodmoon Ursaluna, Moonblast etc. named |
+| GBA cartridge saves from the Analogue Pocket, EverDrive, MiSTer and emulators: raw `.sav`/`.srm`, 64 KB halves, RTC trailers, padded files | ✓ shape kept for writing back |
+| CFRU hacks (Unbound, Radical Red, Odyssey, Sword & Shield GBA...), cartridge or Unbound 3DS: 25 compressed boxes or 14 plain ones, unencrypted party | ✓ Odyssey save; names from the player's ROM (`--rom`) |
+| pokeemerald-expansion hacks (Heart & Soul 2.x, Elite Redux...): species/moves by national number | ✓ Heart & Soul 2.0.4 save; held items not named yet |
+| Vault folder + copy a mon in (save untouched), duplicate check | ✓ |
+| Checkpoint-style save backups + restore | ✓ (library + `backup` command) |
+| Mac app (`src/Vault.App`, Avalonia): save party + boxes, vault boxes, details with flags, copy to vault | ✓ first screen (read-only besides copy) |
+| Mac `.app` bundle (`tools/make_mac_app.sh`, Apple Silicon, ad-hoc signed) | ✓ |
+| Moving mons into a save, editor, drag and drop | next milestones |
+
+## The app
+
+```
+dotnet run --project src/Vault.App                                   # Mac/Windows/Linux window
+dotnet run --project src/Vault.App -- SAVE --rom HACK.gba --select 1,2
+dotnet run --project src/Vault.App -- SAVE --screenshot out.png       # headless render, no window
+```
+
+A zip built off the Mac (`tools/make_mac_app.sh` on Linux) is only partly signed, so
+macOS calls it damaged. After unzipping, run once:
+`xattr -cr "/Applications/Pokemon Vault.app" && codesign --force --deep -s - "/Applications/Pokemon Vault.app"`.
+Built on the Mac, the script signs the bundle itself.
+
+Sprites are PKHeX's artwork set (`Assets/sprites`, GPLv3).
+
+## Command line
+
+```
+dotnet run --project src/Vault.Cli -- info  ~/saves/hns3ds.sav
+dotnet run --project src/Vault.Cli -- boxes ~/saves/firered3ds.sav
+dotnet run --project src/Vault.Cli -- show  ~/saves/firered3ds.sav 0 1     # party slot 1
+dotnet run --project src/Vault.Cli -- copy  ~/saves/firered3ds.sav 3 12    # box 3 slot 12 -> vault
+dotnet run --project src/Vault.Cli -- vault
+```
+
+For a CFRU hack, pass its ROM to name the hack's own species, moves and items:
+`vault boxes "Pokemon Unbound.sav" --rom ~/roms/unbound.gba`. Names are read from the
+ROM each time and never stored in this repository.
+
+The game is picked from the file name (`firered3ds.sav`, `swsh3ds.sav`,
+`hns3ds.sav`), from Heart & Soul's sector layout, or `--game`. Anything else
+goes through PKHeX. The vault lives in `~/PokemonVault` (or `$POKEVAULT`,
+`--vault DIR`), outside `~/Documents` so it isn't synced to iCloud by default.
+
+## Vault folder (format 1)
+
+```
+vault.json         box names; each slot holds a mon's uid or null
+mons/<uid>.json    the neutral record: national ids (PKHeX numbering) for species,
+                   form, moves, item, ball; IVs/EVs, PID, OT...; plus RawBase64,
+                   the exact bytes the game stored, so a mon returns unchanged
+mons/<uid>.pk3     a standard PKHeX file, written when the mon fits retail Gen 3
+backups/<game>/    save backups (newest 20 per save), backups/vault/ index snapshots
+log.txt            one line per change
+```
+
+Every file is written to a temporary name and renamed into place.
+
+## Port tables
+
+Ports whose ids go past retail Gen 3 ship a table of constant names
+(`src/Vault.Core/Data/*.tsv`, made by `tools/gen_port_table.py` from the
+decomp's headers). Names are matched to PKHeX ids at load; a name PKHeX doesn't
+know is reported, never guessed. Heart & Soul's own items (GS Ball, Fertilizer…)
+are named but have no PKHeX id.
+
+## Build and test
+
+```
+dotnet build
+dotnet test      # synthetic FireRed/SwSh/HnS saves; real test saves when present
+```
+
+## Rules
+
+- Never commit saves or ROMs (`.gitignore` blocks the usual extensions).
+- Unbound is personal use only: its tables will be read from the player's ROM at run
+  time and never committed.
+- PKHeX.Core is GPLv3, so this project is GPLv3 if it's ever shared (see NOTICE.md).

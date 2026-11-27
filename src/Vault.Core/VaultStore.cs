@@ -1,0 +1,180 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using PKHeX.Core;
+
+namespace Vault.Core;
+
+/// <summary>
+/// The vault: a plain folder any tool can read.
+/// <code>
+/// vault.json          box names and which mon sits in each slot (by uid)
+/// mons/&lt;uid&gt;.json     the neutral record, including the game's own bytes
+/// mons/&lt;uid&gt;.pk3      a standard PKHeX file when the mon fits retail Gen 3
+/// backups/            save backups and vault.json snapshots
+/// log.txt             one line per change
+/// </code>
+/// </summary>
+public sealed class VaultStore
+{
+    public const int FormatVersion = 1, SlotsPerBox = 30;
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public string Root { get; }
+    public VaultIndex Index { get; private set; }
+    public BackupStore Backups { get; }
+
+    private string IndexPath => Path.Combine(Root, "vault.json");
+    private string MonDir => Path.Combine(Root, "mons");
+    private bool _snapshotted;
+
+    private VaultStore(string root, VaultIndex index)
+    {
+        Root = root;
+        Index = index;
+        Backups = new BackupStore(root);
+    }
+
+    public static string DefaultRoot =>
+        Environment.GetEnvironmentVariable("POKEVAULT") is { Length: > 0 } env
+            ? env
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PokemonVault");
+
+    /// <summary>Opens a vault folder, creating an empty one (8 boxes) if it isn't there.</summary>
+    public static VaultStore Open(string root)
+    {
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(Path.Combine(root, "mons"));
+        var path = Path.Combine(root, "vault.json");
+        VaultIndex index;
+        if (File.Exists(path))
+        {
+            index = JsonSerializer.Deserialize<VaultIndex>(File.ReadAllText(path), Json)
+                    ?? throw new InvalidDataException("vault.json is empty.");
+            if (index.Version > FormatVersion)
+                throw new InvalidDataException($"vault.json is format {index.Version}; this build reads up to {FormatVersion}.");
+        }
+        else
+        {
+            index = new VaultIndex();
+            for (int i = 0; i < 8; i++)
+                index.Boxes.Add(VaultBox.Empty($"VAULT {i + 1}"));
+        }
+        var v = new VaultStore(root, index);
+        if (!File.Exists(path))
+            v.SaveIndex();
+        return v;
+    }
+
+    public MonRecord Get(string uid) =>
+        JsonSerializer.Deserialize<MonRecord>(File.ReadAllText(Path.Combine(MonDir, uid + ".json")), Json)!;
+
+    public IEnumerable<(int Box, int Slot, string Uid)> Occupied()
+    {
+        for (int b = 0; b < Index.Boxes.Count; b++)
+            for (int s = 0; s < Index.Boxes[b].Slots.Length; s++)
+                if (Index.Boxes[b].Slots[s] is { } uid)
+                    yield return (b, s, uid);
+    }
+
+    /// <summary>A vault mon that looks like the same Pokémon (same PID, trainer and species).</summary>
+    public string? FindSame(MonRecord m)
+    {
+        foreach (var (_, _, uid) in Occupied())
+        {
+            var o = Get(uid);
+            if (o.Pid == m.Pid && o.Tid == m.Tid && o.Sid == m.Sid && o.Species == m.Species && o.NativeSpecies == m.NativeSpecies)
+                return uid;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Copies a mon into the first free vault slot (the save is not changed).
+    /// Refuses a mon already in the vault unless <paramref name="allowSame"/>.
+    /// </summary>
+    public (int Box, int Slot, string Uid) Add(MonRecord mon, bool allowSame = false)
+    {
+        if (!allowSame && FindSame(mon) is { } existing)
+            throw new InvalidOperationException($"That Pokémon is already in the vault ({existing}).");
+        Snapshot();
+        var (box, slot) = FirstFree();
+        var copy = JsonSerializer.Deserialize<MonRecord>(JsonSerializer.Serialize(mon, Json), Json)!;
+        copy.Uid = Guid.NewGuid().ToString("N");
+        AtomicFile.WriteAllText(Path.Combine(MonDir, copy.Uid + ".json"), JsonSerializer.Serialize(copy, Json));
+        if (RetailPk3(copy) is { } pk3)
+            AtomicFile.WriteAllBytes(Path.Combine(MonDir, copy.Uid + ".pk3"), pk3);
+        Index.Boxes[box].Slots[slot] = copy.Uid;
+        SaveIndex();
+        Log($"add {copy.Uid} {copy.SpeciesName} Lv{copy.Level} from {copy.Origin} -> box {box + 1} slot {slot + 1}");
+        return (box, slot, copy.Uid);
+    }
+
+    private (int, int) FirstFree()
+    {
+        for (int b = 0; b < Index.Boxes.Count; b++)
+        {
+            int s = Array.IndexOf(Index.Boxes[b].Slots, null);
+            if (s >= 0)
+                return (b, s);
+        }
+        Index.Boxes.Add(VaultBox.Empty($"VAULT {Index.Boxes.Count + 1}"));
+        return (Index.Boxes.Count - 1, 0);
+    }
+
+    /// <summary>
+    /// The decrypted 80-byte .pk3 PKHeX opens, when the mon is a plain Gen 3 struct
+    /// with retail species, moves and item; null otherwise (only the .json is kept).
+    /// Heart &amp; Soul 3DS mons never qualify: their misc substruct is laid out differently, so
+    /// PKHeX would read their IVs as the egg flag.
+    /// </summary>
+    public static byte[]? RetailPk3(MonRecord m)
+    {
+        if (m.Format != "pk3" || m.Origin == GameId.HnS3ds || m.Species is 0 or > 386 || m.Moves.Any(x => x.Native != x.Move || x.Move > 354))
+            return null;
+        if (m.NativeSpecies != SpeciesConverter.GetInternal3(m.Species))
+            return null;
+        if (m.NativeHeldItem != 0 && ItemConverter.GetItemFuture3((ushort)m.NativeHeldItem) != m.HeldItem)
+            return null;
+        var raw = Convert.FromBase64String(m.RawBase64);
+        var pk = new PK3(raw[..Gen3Mon.Stored3]);
+        var outBytes = new byte[Gen3Mon.Stored3];
+        pk.WriteDecryptedDataStored(outBytes);
+        return outBytes;
+    }
+
+    private void Snapshot()
+    {
+        if (_snapshotted || !File.Exists(IndexPath))
+            return;
+        var dir = Path.Combine(Backups.Root, "vault");
+        Directory.CreateDirectory(dir);
+        File.Copy(IndexPath, Path.Combine(dir, $"vault-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json"), overwrite: true);
+        foreach (var old in Directory.GetFiles(dir, "vault-*.json").OrderByDescending(f => f, StringComparer.Ordinal).Skip(50))
+            File.Delete(old);
+        _snapshotted = true;
+    }
+
+    private void SaveIndex() => AtomicFile.WriteAllText(IndexPath, JsonSerializer.Serialize(Index, Json));
+
+    private void Log(string line) =>
+        File.AppendAllText(Path.Combine(Root, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
+}
+
+public sealed class VaultIndex
+{
+    public int Version { get; set; } = VaultStore.FormatVersion;
+    public List<VaultBox> Boxes { get; set; } = new();
+}
+
+public sealed class VaultBox
+{
+    public string Name { get; set; } = "";
+    public string?[] Slots { get; set; } = new string?[VaultStore.SlotsPerBox];
+
+    public static VaultBox Empty(string name) => new() { Name = name };
+}

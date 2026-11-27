@@ -1,0 +1,14 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+# Never commit saves or ROMs.
+*.sav
+*.srm
+*.gba
+*.gb
+*.gbc
+*.bps
+dist/

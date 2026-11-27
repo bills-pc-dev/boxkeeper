@@ -1,0 +1,666 @@
+using SkiaSharp;
+using Vault.Core;
+
+namespace Vault.Handheld;
+
+internal enum Btn { Up, Down, Left, Right, A, B, X, Y, L, R, Start, Select }
+
+/// <summary>
+/// Pokémon Vault for a handheld (Knulli on the Anbernic): pick a save on the card, look through its party and boxes,
+/// copy Pokémon into the vault and put vault Pokémon into the save. Nothing is written until Start → Save, and the
+/// old save is backed up first, exactly like the Mac app (same Vault.Core underneath).
+/// </summary>
+internal sealed partial class HandheldApp
+{
+    public const int W = 720, H = 480;
+    private const int Cols = 6, Rows = 5, Cell = 54, GridX = 14, GridY = 92;
+
+    private static readonly SKColor Bg = new(0x10, 0x13, 0x28), Panel = new(0x1B, 0x20, 0x40), PanelHi = new(0x26, 0x2D, 0x58),
+        Text = SKColors.White, Dim = new(0x9A, 0xA3, 0xC7), Accent = new(0xEF, 0x53, 0x50), Green = new(0x3C, 0xB3, 0x71),
+        Gold = new(0xF2, 0xC1, 0x4E), VaultBlue = new(0x5C, 0x7C, 0xFA);
+
+    private readonly SKTypeface _regular, _bold;
+    private readonly string _assets;
+    private readonly Dictionary<string, SKBitmap?> _sprites = new();
+    private readonly VaultStore _vault;
+    private readonly Func<List<FoundSave>> _find;
+
+    private List<FoundSave>? _saves;
+    private int _saveIdx;
+    private FoundSave? _current;
+    private SaveSession? _session;
+    private bool _inVault;
+    private int _box = -1;      // save view: -1 = party, else box index
+    private int _vaultBox;
+    private int _cursor;
+    private string _status = "";
+    private Overlay? _overlay;
+    public bool QuitRequested { get; private set; }
+
+    private sealed record Overlay(string Title, string Body, List<(string Label, Action Act)> Options)
+    {
+        public int Index { get; set; }
+    }
+
+    public HandheldApp(string assets, VaultStore vault, Func<List<FoundSave>> find)
+    {
+        _assets = assets;
+        _vault = vault;
+        _find = find;
+        _regular = SKTypeface.FromFile(Path.Combine(assets, "Inter-Regular.otf")) ?? SKTypeface.Default;
+        _bold = SKTypeface.FromFile(Path.Combine(assets, "Inter-Bold.otf")) ?? _regular;
+    }
+
+    /// <summary>Finds the saves on the card (shown as "Looking for saves…" first).</summary>
+    public void Scan()
+    {
+        _saves = _find();
+        _saveIdx = Math.Clamp(_saveIdx, 0, Math.Max(0, _saves.Count - 1));
+        _status = _saves.Count == 0 ? "No Gen 3 saves found on the card." : $"{_saves.Count} saves found.";
+    }
+
+    public bool Scanned => _saves != null;
+
+    // ------------------------------------------------------------------ input
+
+    public void Press(Btn b)
+    {
+        if (_overlay is { } o)
+        {
+            switch (b)
+            {
+                case Btn.Up: o.Index = (o.Index + o.Options.Count - 1) % o.Options.Count; break;
+                case Btn.Down: o.Index = (o.Index + 1) % o.Options.Count; break;
+                case Btn.A:
+                    _overlay = null;
+                    o.Options[o.Index].Act();
+                    break;
+                case Btn.B: _overlay = null; break;
+            }
+            return;
+        }
+        if (_picker is { } pk)
+            PressPicker(pk, b);
+        else if (_evs is { } evs)
+            PressEvs(evs, b);
+        else if (_editor is { } ed)
+            PressEditor(ed, b);
+        else if (_bag is { } bag)
+            PressBag(bag, b);
+        else if (_session == null)
+            PressSaves(b);
+        else
+            PressBoxes(b);
+    }
+
+    private void PressSaves(Btn b)
+    {
+        int n = _saves?.Count ?? 0;
+        switch (b)
+        {
+            case Btn.Up when n > 0: _saveIdx = (_saveIdx + n - 1) % n; break;
+            case Btn.Down when n > 0: _saveIdx = (_saveIdx + 1) % n; break;
+            case Btn.A when n > 0: OpenSave(_saves![_saveIdx]); break;
+            case Btn.X:
+                _inVault = true;
+                _session = null;
+                break;
+            case Btn.Start: AskUpdate(); break;
+            case Btn.B or Btn.Select:
+                Ask("Quit Pokémon Vault?", "", ("Quit", () => QuitRequested = true), ("Stay", () => { }));
+                break;
+        }
+    }
+
+    private void OpenSave(FoundSave f)
+    {
+        try
+        {
+            _session = SaveSession.Open(f.Path, null, f.Table);
+            _current = f;
+            _inVault = false;
+            _box = -1;
+            _cursor = 0;
+            _status = _session.CanWrite(out var why) ? "" : why;
+        }
+        catch (Exception e)
+        {
+            _status = $"Couldn't open it: {e.Message}";
+        }
+    }
+
+    private void PressBoxes(Btn b)
+    {
+        int boxes = _inVault ? _vault.Index.Boxes.Count : _session!.View.Boxes.Count;
+        switch (b)
+        {
+            case Btn.Left: _cursor = _cursor % Cols == 0 ? _cursor + Cols - 1 : _cursor - 1; break;
+            case Btn.Right: _cursor = _cursor % Cols == Cols - 1 ? _cursor - Cols + 1 : _cursor + 1; break;
+            case Btn.Up: _cursor = (_cursor - Cols + Cols * Rows) % (Cols * Rows); break;
+            case Btn.Down: _cursor = (_cursor + Cols) % (Cols * Rows); break;
+            case Btn.L or Btn.R:
+            {
+                int d = b == Btn.R ? 1 : -1;
+                if (_inVault)
+                    _vaultBox = (_vaultBox + d + boxes) % boxes;
+                else
+                    _box = (_box + 1 + d + boxes + 1) % (boxes + 1) - 1; // party, then each box
+                break;
+            }
+            case Btn.X:
+                _inVault = _session != null && !_inVault;
+                break;
+            case Btn.A: Options(); break;
+            case Btn.Start when _inVault: AskSave(); break;
+            case Btn.Start: Menu(); break;
+            case Btn.B or Btn.Select: Leave(); break;
+        }
+        if (!_inVault && _box < 0 && _cursor >= 6)
+            _cursor %= Cols;
+    }
+
+    private MonRecord? Selected()
+    {
+        if (_inVault)
+        {
+            var uid = _vault.Index.Boxes.ElementAtOrDefault(_vaultBox)?.Slots.ElementAtOrDefault(_cursor);
+            return uid == null ? null : _vault.Get(uid);
+        }
+        var v = _session!.View;
+        return _box < 0 ? v.Party.ElementAtOrDefault(_cursor) : v.Boxes[_box].Slots.ElementAtOrDefault(_cursor);
+    }
+
+    private void Options()
+    {
+        var m = Selected();
+        if (m == null)
+            return;
+        if (!_inVault)
+        {
+            string where = _box < 0 ? "the party" : _session!.View.Boxes[_box].Name;
+            var opts = new List<(string, Action)>();
+            if (!m.IsEgg)
+                opts.Add(("Edit (moves, level, nature, item, IVs, EVs)", OpenEditor));
+            opts.Add(("Copy to vault", () => CopyToVault(m)));
+            opts.Add(($"Copy all of {where} to the vault", CopyBoxToVault));
+            opts.Add(("Cancel", () => { }));
+            _overlay = new Overlay($"{m}", "", opts);
+            return;
+        }
+        if (_session == null || _current == null)
+        {
+            Ask($"{m}", "Open a save first (B, then pick one) to put this Pokémon into it.", ("OK", () => { }));
+            return;
+        }
+        if (!_session.CanWrite(out var why))
+        {
+            Ask($"{m}", why, ("OK", () => { }));
+            return;
+        }
+        var at = FirstFree();
+        if (at == null)
+        {
+            Ask($"{m}", "Every box in this save is full.", ("OK", () => { }));
+            return;
+        }
+        var check = _session.Check(m, at.Value.Box, at.Value.Slot);
+        if (check.Red.Count > 0)
+        {
+            Ask($"Can't put {m} in", string.Join(" ", check.Red), ("OK", () => { }));
+            return;
+        }
+        var body = $"Goes into {_session.View.Boxes[at.Value.Box].Name}, slot {at.Value.Slot + 1}. Nothing is written until you save (Start)."
+                   + (check.Amber.Count > 0 ? "\n" + string.Join(" ", check.Amber) : "");
+        Ask($"Put {m} into {_current.Title}?", body, ("Put it in", () => Put(m, at.Value.Box, at.Value.Slot)),
+            ($"Put all of {_vault.Index.Boxes[_vaultBox].Name} in", PutVaultBox), ("Cancel", () => { }));
+    }
+
+    private (int Box, int Slot)? FirstFree()
+    {
+        var boxes = _session!.View.Boxes;
+        int start = Math.Max(0, _box);
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            int b = (start + i) % boxes.Count;
+            for (int s = 0; s < boxes[b].Slots.Length; s++)
+                if (boxes[b].Slots[s] == null && !_session.IsPending(b, s))
+                    return (b, s);
+        }
+        return null;
+    }
+
+    private void CopyToVault(MonRecord m)
+    {
+        try
+        {
+            var (box, slot, _) = _vault.Add(m);
+            _status = $"Copied {m.SpeciesName} to vault box {box + 1}, slot {slot + 1}. The save wasn't changed.";
+        }
+        catch (Exception e)
+        {
+            _status = e.Message;
+        }
+    }
+
+    private void CopyBoxToVault()
+    {
+        var v = _session!.View;
+        var mons = (_box < 0 ? v.Party : v.Boxes[_box].Slots.ToList()).Where(x => x != null).ToList();
+        int copied = 0, skipped = 0;
+        foreach (var m in mons)
+            try { _vault.Add(m!); copied++; }
+            catch (Exception) { skipped++; } // already in the vault
+        _status = $"Copied {copied} to the vault" + (skipped > 0 ? $", {skipped} already there" : "") + ". The save wasn't changed.";
+    }
+
+    private void PutVaultBox()
+    {
+        var uids = _vault.Index.Boxes[_vaultBox].Slots.Where(u => u != null).ToList();
+        int put = 0, refused = 0;
+        bool full = false;
+        foreach (var uid in uids)
+        {
+            var at = FirstFree();
+            if (at == null) { full = true; break; }
+            var m = _vault.Get(uid!);
+            if (_session!.Check(m, at.Value.Box, at.Value.Slot).Red.Count > 0) { refused++; continue; }
+            try { _session.Stage(m, at.Value.Box, at.Value.Slot, acceptAmber: true); put++; }
+            catch (Exception) { refused++; }
+        }
+        _status = $"Put {put} in" + (refused > 0 ? $", {refused} can't go in this game" : "") + (full ? ", the save's boxes are full" : "")
+                  + (put > 0 ? ". Press Start to save it to the card." : ".");
+    }
+
+    private void Put(MonRecord m, int box, int slot)
+    {
+        try
+        {
+            _session!.Stage(m, box, slot, acceptAmber: true);
+            _inVault = false;
+            _box = box;
+            _cursor = slot;
+            _status = $"{m.SpeciesName} is in {_session.View.Boxes[box].Name}. Press Start to save it to the card.";
+        }
+        catch (Exception e)
+        {
+            _status = e.Message;
+        }
+    }
+
+    private void AskSave()
+    {
+        if (_session is not { Dirty: true } s)
+        {
+            _status = "Nothing to save yet.";
+            return;
+        }
+        int n = s.Changes.Count;
+        Ask($"Save {n} change{(n == 1 ? "" : "s")} to {_current!.Title}?",
+            "The save on the card is backed up first, then checked after writing. Close the game before saving here.",
+            ("Save", () =>
+            {
+                try
+                {
+                    var backup = s.Commit(_vault.Backups);
+                    _session = SaveSession.Open(_current.Path, null, _current.Table);
+                    _status = $"Saved. Backup: {Path.GetFileName(backup)}";
+                }
+                catch (Exception e)
+                {
+                    _status = "Not saved: " + e.Message;
+                }
+            }),
+            ("Cancel", () => { }));
+    }
+
+    private void Leave()
+    {
+        if (_session is { Dirty: true } s)
+        {
+            Ask("Leave without saving?", $"{s.Changes.Count} change(s) haven't been written to the card.",
+                ("Keep editing", () => { }), ("Discard them", () => { s.Discard(); Close(); }));
+            return;
+        }
+        Close();
+    }
+
+    private void Close()
+    {
+        _session = null;
+        _inVault = false;
+        _status = "";
+    }
+
+    /// <summary>Work to run after the next frame is drawn (so "Downloading…" shows first).</summary>
+    public Action? Pending { get; private set; }
+
+    private void AskUpdate() =>
+        Ask("Update Pokémon Vault?", $"Checks GitHub ({Updater.Repo}) over Wi-Fi for a newer build. This is build {Updater.Installed}. Your saves and vault are not touched.",
+            ("Check now", () =>
+            {
+                _status = "Checking for an update…";
+                Pending = () =>
+                {
+                    try
+                    {
+                        var r = Updater.Latest();
+                        if (Updater.IsCurrent(r))
+                        {
+                            _status = $"Up to date ({r.Tag}).";
+                            return;
+                        }
+                        Ask($"{r.Tag} is out", $"Build {r.Build}; you have {Updater.Installed}. Download it now? It goes in the next time you start Vault.",
+                            ("Download", () =>
+                            {
+                                _status = $"Downloading {r.Tag}… (about 50 MB)";
+                                Pending = () =>
+                                {
+                                    try
+                                    {
+                                        Updater.Stage(r);
+                                        _status = $"{r.Tag} downloaded. Quit and start Pokémon Vault again to use it.";
+                                    }
+                                    catch (Exception e) { _status = e.Message; }
+                                };
+                            }),
+                            ("Not now", () => { }));
+                    }
+                    catch (Exception e) { _status = e.Message; }
+                };
+            }),
+            ("Cancel", () => { }));
+
+    /// <summary>Runs work queued by <see cref="Pending"/>; returns true when something ran (draw again).</summary>
+    public bool RunPending()
+    {
+        if (Pending is not { } p)
+            return false;
+        Pending = null;
+        p();
+        return true;
+    }
+
+    private void Ask(string title, string body, params (string, Action)[] options) =>
+        _overlay = new Overlay(title, body, options.ToList());
+
+    // ------------------------------------------------------------------ drawing
+
+    public void Draw(SKCanvas c)
+    {
+        c.Clear(Bg);
+        TopBar(c);
+        if (!Scanned)
+            Label(c, "Looking for saves on the card…", W / 2, H / 2, 18, Dim, center: true);
+        else if (_session == null && !_inVault)
+            DrawSaves(c);
+        else if (_editor is { } ed)
+        {
+            DrawEditor(c, ed);
+            if (_evs is { } evs)
+                DrawEvs(c, evs);
+        }
+        else if (_bag is { } bag)
+            DrawBag(c, bag);
+        else
+            DrawBoxes(c);
+        BottomBar(c);
+        if (_picker is { } pk)
+            DrawPicker(c, pk);
+        if (_overlay != null)
+            DrawOverlay(c, _overlay);
+    }
+
+    private void TopBar(SKCanvas c)
+    {
+        Fill(c, 0, 0, W, 40, Panel);
+        c.DrawCircle(22, 20, 9, Paint(Accent));
+        Label(c, "POKÉMON VAULT", 40, 27, 17, Text, bold: true);
+        if (_current != null && _session != null)
+        {
+            var v = _session.View;
+            Label(c, $"{_current.Title}  ·  {v.Trainer}  ·  {v.PlayTime}", W - 14, 26, 13, Dim, right: true);
+        }
+    }
+
+    private void BottomBar(SKCanvas c)
+    {
+        Fill(c, 0, H - 30, W, 30, Panel);
+        string hint = _picker != null ? "A choose   Up/Down move   Left/Right page   L/R letter   B back"
+            : _evs != null ? (_evs.Ivs ? "Left/Right ±1   L 0   R 31   Y all 31   A done" : "Left/Right ±4   L none   R 252   A done")
+            : _editor != null ? "A choose   Left/Right change   Y clear move   Start done   B back"
+            : _bag != null ? "Left/Right ±1   X/Y ±10   L/R pocket   Start save bag   B back"
+            : _session == null && !_inVault ? "A open   X vault   Start update   B quit"
+            : _inVault ? "A put into save   X back to save   L/R box   B back"
+            : "A edit / copy   X vault   L/R box   Start menu   B back";
+        if (_session is { Dirty: true } s)
+            hint = $"{s.Changes.Count} unsaved · " + hint;
+        Label(c, _status.Length > 0 ? _status : hint, 12, H - 10, 12, _status.Length > 0 ? Text : Dim);
+    }
+
+    private void DrawSaves(SKCanvas c)
+    {
+        Label(c, "SAVES ON THIS CARD", 14, 64, 12, Dim, bold: true);
+        var list = _saves!;
+        if (list.Count == 0)
+        {
+            Label(c, "No Gen 3 Pokémon saves were found in /userdata/saves or PokeDaisy's saves.", 14, 100, 14, Text);
+            return;
+        }
+        int rowH = 46, visible = (H - 110) / rowH;
+        int first = Math.Clamp(_saveIdx - visible / 2, 0, Math.Max(0, list.Count - visible));
+        for (int i = first; i < Math.Min(list.Count, first + visible); i++)
+        {
+            var f = list[i];
+            int y = 76 + (i - first) * rowH;
+            bool sel = i == _saveIdx;
+            Fill(c, 10, y, W - 20, rowH - 6, sel ? PanelHi : Panel, 8);
+            if (sel)
+                Stroke(c, 10, y, W - 20, rowH - 6, Accent, 8);
+            Label(c, f.Title, 24, y + 18, 15, Text, bold: true);
+            Label(c, $"{f.View.GameName} · {f.View.Trainer} · {f.View.PlayTime} · {f.View.AllMons.Count()} Pokémon", 24, y + 34, 12, Dim);
+            Label(c, f.Where + (f.Rom != null ? " + ROM" : ""), W - 24, y + 26, 12, f.Where == "PokeDaisy" ? Gold : Dim, right: true);
+        }
+    }
+
+    private void DrawBoxes(SKCanvas c)
+    {
+        MonRecord?[] slots;
+        string title;
+        if (_inVault)
+        {
+            var vb = _vault.Index.Boxes[_vaultBox];
+            slots = vb.Slots.Select(uid => uid == null ? null : _vault.Get(uid)).ToArray();
+            title = $"VAULT · {vb.Name}";
+        }
+        else
+        {
+            var v = _session!.View;
+            slots = _box < 0 ? v.Party.Cast<MonRecord?>().Concat(Enumerable.Repeat<MonRecord?>(null, 6 - v.Party.Count)).ToArray() : v.Boxes[_box].Slots;
+            title = _box < 0 ? "PARTY" : v.Boxes[_box].Name.ToUpperInvariant();
+        }
+        var head = _inVault ? VaultBlue : Accent;
+        Fill(c, GridX - 4, 50, Cols * Cell + 8, 34, Panel, 8);
+        Label(c, "◀", GridX + 8, 72, 13, Dim);
+        Label(c, "▶", GridX + Cols * Cell - 14, 72, 13, Dim);
+        Label(c, title, GridX + Cols * Cell / 2, 73, 15, head, bold: true, center: true);
+        int rows = !_inVault && _box < 0 ? 1 : Rows;
+        for (int i = 0; i < rows * Cols; i++)
+        {
+            int x = GridX + i % Cols * Cell, y = GridY + i / Cols * Cell;
+            bool sel = i == _cursor;
+            bool pending = !_inVault && _box >= 0 && _session!.IsPending(_box, i);
+            Fill(c, x + 2, y + 2, Cell - 4, Cell - 4, sel ? PanelHi : Panel, 6);
+            if (sel)
+                Stroke(c, x + 2, y + 2, Cell - 4, Cell - 4, head, 6, 2.5f);
+            if (pending)
+                c.DrawCircle(x + Cell - 9, y + 9, 4, Paint(Gold));
+            if (i < slots.Length && slots[i] is { } m)
+                Sprite(c, m, x + 3, y + 5, Cell - 6, Cell - 10);
+        }
+        Details(c, Selected(), 372, 50);
+    }
+
+    private void Details(SKCanvas c, MonRecord? m, int x, int y)
+    {
+        Fill(c, x, y, W - x - 10, H - y - 40, Panel, 10);
+        if (m == null)
+        {
+            Label(c, "Empty slot", x + 16, y + 30, 14, Dim);
+            return;
+        }
+        Sprite(c, m, x + 8, y + 8, 102, 84);
+        string name = m.IsEgg ? "Egg" : m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName;
+        Label(c, name + (m.IsShiny ? " ★" : ""), x + 118, y + 30, 18, Text, bold: true, maxW: W - x - 140);
+        var types = "";
+        try { types = (!_inVault && _session != null ? _session.Map : IdMap.Retail).Types(m); } catch (Exception) { }
+        Label(c, m.IsEgg ? "" : $"#{m.Species:000} {m.SpeciesName}  ·  Lv {m.Level}", x + 118, y + 48, 12, Dim, maxW: W - x - 140);
+        Label(c, $"{m.Nature}{(m.Gender is "M" ? " · male" : m.Gender is "F" ? " · female" : "")}  ·  OT {m.OtName}", x + 118, y + 82, 12, Dim, maxW: W - x - 140);
+        Label(c, types, x + 118, y + 65, 12, Gold, bold: true, maxW: W - x - 140);
+        Label(c, m.HeldItemName.Length > 0 ? $"Holds {m.HeldItemName}" : "No held item", x + 118, y + 99, 12, Dim, maxW: W - x - 140);
+
+        int my = y + 124;
+        Label(c, "MOVES", x + 14, my, 11, Dim, bold: true);
+        var map = !_inVault && _session != null ? _session.Map : IdMap.Retail;
+        foreach (var mv in m.Moves.Where(s => s.Native != 0 || s.Move != 0).Take(4))
+        {
+            my += 38;
+            Label(c, mv.Name, x + 14, my - 14, 14, Text, bold: true, maxW: W - x - 40);
+            MoveFacts? f = null;
+            try { f = map.Facts(map == IdMap.Retail ? mv.Move : map.MoveToPk(mv.Native)); } catch (Exception) { }
+            Label(c, f?.Line ?? "", x + 14, my + 2, 11, Dim, maxW: W - x - 40);
+        }
+        int iy = H - 62;
+        Label(c, $"IVs {string.Join("/", m.Ivs)}   EVs {m.Evs.Sum()}   Friendship {m.Friendship}", x + 14, iy, 11, Dim);
+    }
+
+    private void DrawOverlay(SKCanvas c, Overlay o)
+    {
+        c.DrawRect(0, 0, W, H, Paint(new SKColor(0, 0, 0, 150)));
+        int w = 520, x = (W - w) / 2;
+        var lines = Wrap(o.Body, 13, w - 40);
+        int h = 70 + lines.Count * 18 + o.Options.Count * 38;
+        int y = (H - h) / 2;
+        Fill(c, x, y, w, h, Panel, 12);
+        Stroke(c, x, y, w, h, Accent, 12, 2);
+        Label(c, o.Title, x + 20, y + 32, 16, Text, bold: true);
+        int ly = y + 56;
+        foreach (var line in lines)
+        {
+            Label(c, line, x + 20, ly, 13, Dim);
+            ly += 18;
+        }
+        ly += 6;
+        for (int i = 0; i < o.Options.Count; i++)
+        {
+            bool sel = i == o.Index;
+            Fill(c, x + 20, ly, w - 40, 32, sel ? Accent : PanelHi, 8);
+            Label(c, o.Options[i].Label, x + w / 2, ly + 21, 14, Text, bold: true, center: true);
+            ly += 38;
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private void Sprite(SKCanvas c, MonRecord m, int x, int y, int w, int h)
+    {
+        var bmp = SpriteFor(m);
+        if (bmp == null)
+        {
+            Label(c, m.IsEgg ? "Egg" : m.SpeciesName.Length > 0 ? m.SpeciesName[..Math.Min(4, m.SpeciesName.Length)] : "?", x + w / 2, y + h / 2 + 4, 11, Dim, center: true);
+            return;
+        }
+        float scale = Math.Min((float)w / bmp.Width, (float)h / bmp.Height);
+        float dw = bmp.Width * scale, dh = bmp.Height * scale;
+        using var p = new SKPaint { FilterQuality = scale >= 1.5f ? SKFilterQuality.None : SKFilterQuality.Medium };
+        c.DrawBitmap(bmp, new SKRect(x + (w - dw) / 2, y + (h - dh) / 2, x + (w + dw) / 2, y + (h + dh) / 2), p);
+    }
+
+    private SKBitmap? SpriteFor(MonRecord m)
+    {
+        string f = m.Form > 0 ? $"-{m.Form}" : "";
+        string[] tries = m.IsEgg ? ["mon/a_egg.png"]
+            : m.Species == 0 ? []
+            : m.IsShiny ? [$"shiny/a_{m.Species}{f}s.png", $"shiny/a_{m.Species}s.png", $"mon/a_{m.Species}{f}.png", $"mon/a_{m.Species}.png"]
+            : [$"mon/a_{m.Species}{f}.png", $"mon/a_{m.Species}.png"];
+        foreach (var t in tries)
+        {
+            if (!_sprites.TryGetValue(t, out var b))
+            {
+                var path = Path.Combine(_assets, "sprites", t);
+                b = File.Exists(path) ? SKBitmap.Decode(path) : null;
+                _sprites[t] = b;
+            }
+            if (b != null)
+                return b;
+        }
+        // A hack's own Pokémon: its picture from the ROM.
+        if (m.RomPicture() is { } px)
+        {
+            string key = $"rom:{m.Rom!.Name}:{m.NativeSpecies}:{m.IsShiny}";
+            if (!_sprites.TryGetValue(key, out var rb))
+            {
+                rb = new SKBitmap(new SKImageInfo(RomSprites.Size, RomSprites.Size, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+                var bytes = new byte[px.Length * 4];
+                Buffer.BlockCopy(px, 0, bytes, 0, bytes.Length);
+                System.Runtime.InteropServices.Marshal.Copy(bytes, 0, rb.GetPixels(), bytes.Length);
+                _sprites[key] = rb;
+            }
+            return rb;
+        }
+        return null;
+    }
+
+    private static SKPaint Paint(SKColor col) => new() { Color = col, IsAntialias = true };
+
+    private static void Fill(SKCanvas c, float x, float y, float w, float h, SKColor col, float r = 0)
+    {
+        using var p = Paint(col);
+        c.DrawRoundRect(x, y, w, h, r, r, p);
+    }
+
+    private static void Stroke(SKCanvas c, float x, float y, float w, float h, SKColor col, float r, float width = 1.5f)
+    {
+        using var p = Paint(col);
+        p.Style = SKPaintStyle.Stroke;
+        p.StrokeWidth = width;
+        c.DrawRoundRect(x, y, w, h, r, r, p);
+    }
+
+    private SKPaint TextPaint(float size, SKColor col, bool bold) =>
+        new() { Color = col, IsAntialias = true, TextSize = size, Typeface = bold ? _bold : _regular, SubpixelText = true };
+
+    private void Label(SKCanvas c, string s, float x, float y, float size, SKColor col, bool bold = false, bool center = false, bool right = false, float maxW = W - 20)
+    {
+        if (string.IsNullOrEmpty(s))
+            return;
+        using var p = TextPaint(size, col, bold);
+        while (s.Length > 4 && p.MeasureText(s) > maxW)
+            s = s[..^4] + "…";
+        float w = p.MeasureText(s);
+        c.DrawText(s, center ? x - w / 2 : right ? x - w : x, y, p);
+    }
+
+    private List<string> Wrap(string text, float size, float width)
+    {
+        var lines = new List<string>();
+        using var p = TextPaint(size, Text, false);
+        foreach (var para in text.Split('\n'))
+        {
+            var line = "";
+            foreach (var word in para.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var next = line.Length == 0 ? word : line + " " + word;
+                if (p.MeasureText(next) > width && line.Length > 0)
+                {
+                    lines.Add(line);
+                    line = word;
+                }
+                else
+                    line = next;
+            }
+            if (line.Length > 0)
+                lines.Add(line);
+        }
+        return lines;
+    }
+}
