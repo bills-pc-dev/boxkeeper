@@ -82,7 +82,7 @@ internal sealed partial class HandheldApp
     {
         _saves = _find();
         _saveIdx = Math.Clamp(_saveIdx, 0, Math.Max(0, _saves.Count - 1));
-        _status = _saves.Count == 0 ? "No Gen 3 saves found on the card." : $"{_saves.Count} saves found.";
+        _status = _saves.Count == 0 ? "No Pokémon saves found on the card." : (_saves.Count == 1 ? "1 save found." : $"{_saves.Count} saves found.");
     }
 
     public bool Scanned => _saves != null;
@@ -504,7 +504,7 @@ internal sealed partial class HandheldApp
         var list = _saves!;
         if (list.Count == 0)
         {
-            Label(c, "No Gen 3 Pokémon saves were found in /userdata/saves or PokeDaisy's saves.", 14, 100, 14, Text);
+            Label(c, "No GBA or DS Pokémon saves found in saves/, roms/gba, roms/nds or PokeDaisy's saves.", 14, 100, 14, Text);
             return;
         }
         int rowH = 46, visible = (H - 110) / rowH;

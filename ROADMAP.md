@@ -1,0 +1,34 @@
+# Roadmap
+
+What's done, what's next, and what's further off. Ideas and bug reports are welcome as issues.
+
+## Done
+
+- [x] Vault: one folder of Pokémon from every game, with backups before every write
+- [x] GBA games (FireRed, LeafGreen, Ruby, Sapphire, Emerald): view, copy, put, edit, bag
+- [x] DS games (Diamond to White 2): view, copy, put, edit, bag
+- [x] CFRU and pokeemerald-expansion ROM hacks, names read from the hack's own ROM
+- [x] Moving Pokémon up a generation (GBA to Gen 4, Gen 4 to Gen 5)
+- [x] All 123 real Gen 3 event distributions
+- [x] Handheld app for Knulli: editing, IVs and EVs, New and Event Pokémon
+- [x] Handheld settings: size, grid or list layout, Modern or Classic PC look, any screen shape
+- [x] Updates over Wi-Fi on the handheld
+- [x] Saves… screen on the Mac (every copy of a save, which is newest) and vault sync with a handheld
+
+## Next
+
+- [ ] Legality shown on each Pokémon in the vault, not only in the editor
+- [ ] Trade evolutions (evolve a Pokémon that needs a trade, as if traded)
+- [ ] DS games: living dex helper and event Pokémon
+- [ ] DS games: TM lists in the move picker
+- [ ] Typing nicknames on the handheld
+- [ ] Pokédex updated when a Pokémon is put into a game
+
+## Later
+
+- [ ] One-step save sync between a handheld, a 3DS and an Analogue Pocket card
+- [ ] Party editing on more ROM hacks
+- [ ] More hacks checked by hand (please open an issue with the hack's name and version)
+- [ ] Ready-made builds for Intel Macs, Windows and Linux desktops
+- [ ] Tested on other handheld firmwares (ROCKNIX, muOS, ArkOS)
+- [ ] Putting Pokémon into Gen 6 and newer saves

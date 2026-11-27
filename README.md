@@ -1,91 +1,138 @@
 <p align="center"><img src="docs/boxkeeper-logo.png" alt="Boxkeeper" width="420"></p>
 
+<p align="center">
+  <a href="LICENSE"><img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mayob123/boxkeeper"></a>
+</p>
 
-A home for all your Pokémon, across every game you play: GBA cartridges, DS games, emulators, handhelds and ROM
-hacks. Keep them in one place, move them between games, edit them, and see which copy of a save is newest.
-Think of PKSM, but for a Mac and for Linux handhelds such as the Anbernic, built on
-[PKHeX.Core](https://github.com/kwsch/PKHeX).
+Boxkeeper is a Pokémon storage and save editor for the **Mac** and for **Linux handhelds** (Anbernic and others
+running Knulli). Keep Pokémon from all your games in one vault, move them between saves, edit them, and keep a
+backup of every save it touches. It is built on [PKHeX.Core](https://github.com/kwsch/PKHeX), and in spirit is
+PKSM for devices PKSM doesn't run on.
 
-**Download:** see [Releases](../../releases). There are two zips:
+Supports the following:
+
+* GBA saves: FireRed, LeafGreen, Ruby, Sapphire, Emerald (`.sav`, `.srm`, `.fla`, Analogue Pocket and EverDrive copies)
+* DS saves: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, White 2 (`.sav`, `.dsv`)
+* GBA ROM hacks built on CFRU (Unbound, Radical Red, Odyssey…) and pokeemerald-expansion (Heart & Soul, Lazarus, Elite Redux…), with the hack's own ROM next to the save
+* Any other save PKHeX can read (Gen 1 to 9), on the Mac, for looking at and copying into the vault
+* Moving Pokémon up a generation: GBA to Gen 4 (like Pal Park), Gen 4 to Gen 5 (like Poké Transfer)
+* All 123 real Gen 3 event distributions, made exactly as they were given out
+
+> **Disclaimer.** Boxkeeper includes no ROMs, saves or game data; you bring your own. It changes save files:
+> it backs up first and checks every write, but keep your own copies too. Please don't use it to cheat in
+> online or competitive play. Not affiliated with Nintendo, Game Freak or The Pokémon Company.
+
+## Download
+
+Get the latest from **[Releases](../../releases/latest)**:
 
 | File | For |
 |---|---|
-| `Boxkeeper-mac.zip` | Apple Silicon Macs (macOS 12 or newer) |
-| `Boxkeeper-knulli.zip` | Anbernic and other arm64 handhelds running Knulli |
+| `Boxkeeper-mac.zip` | Apple Silicon Macs, macOS 12 or newer |
+| `Boxkeeper-knulli.zip` | arm64 handhelds running Knulli (Anbernic RG34XX, RG35XX, RG40XX…) |
 
-No ROMs, saves or game data are included. You bring your own.
+## How to use it
 
-## What it does
+### On a handheld
 
-- **Reads and edits saves**:
-  - Gen 3: FireRed, LeafGreen, Ruby, Sapphire, Emerald
-  - DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, White 2
-  - Popular GBA ROM hacks: CFRU hacks such as Unbound, Odyssey and Radical Red, and pokeemerald-expansion hacks such as Heart & Soul and Lazarus. Put the hack's ROM next to its save and its own Pokémon, moves, items and pictures are read from it.
-- **The vault.** Copy Pokémon out of any save into one vault, then put them into another game. Every save is
-  backed up before it is written, and you can restore any backup.
-- **Moving up.** GBA Pokémon go into DS games (like Pal Park), and Gen 4 Pokémon go into Gen 5 (like Poké Transfer). Pokémon never move back down, and a Pokémon that looks doubtful gets a legality warning.
-- **Editor**: level, nature, held item, moves (with type, power and the game's own learnsets), shiny, friendship.
-- **Bag editor** for retail games, DS games and the hacks above.
-- **Pokédex**: which species you own and where each one is kept, including a hack's own Pokédex.
-- **Saves screen**: every copy of a game's save (this Mac, a 3DS over ftpd, an Analogue Pocket or EverDrive card,
-  an Anbernic) side by side, showing which is newest, so you can carry on with the right one.
-- **Anbernic sync.** With the handheld's share mounted in Finder, the Mac's vault and the handheld's vault can be
-  merged (nothing is ever removed), and its saves added to the Saves screen.
+<p align="center"><img src="docs/guide-handheld.png" alt="Pick a save, choose a Pokémon, edit it, copy it to the vault, put it into another game, save"></p>
 
-## Installing
+Controls: **D-pad** move · **A** choose · **B** back · **X** save ⇄ vault · **L/R** change box · **Start** menu
+(Save, Bag, New Pokémon, Event Pokémon, Undo) · **Select + Start** quit.
 
-### Mac
+**Settings** (Start on the list of saves): **Size** (Normal, Large, Extra large) makes everything bigger on small
+screens, **Layout** switches between the box grid and a list, **Look** switches between Modern and Classic PC, and
+**Check for updates** downloads the newest release over Wi-Fi. Boxkeeper fits itself to any screen shape
+(4:3, 3:2, 16:9).
 
-1. Unzip `Boxkeeper-mac.zip` and move **Boxkeeper.app** to Applications.
-2. The app isn't notarised, so run this once in Terminal, otherwise macOS says it is damaged:
-   ```
-   xattr -cr "/Applications/Boxkeeper.app"
-   ```
-3. Open it, choose **Games**, and point each game at its save (and a hack at its ROM).
+<p align="center"><img src="docs/settings-looks.png" alt="Grid and list layouts, Modern and Classic PC looks, Normal and Extra large sizes" width="85%"></p>
 
-The vault lives in `~/PokemonVault`, outside Documents, so iCloud doesn't sync it unless you want it to.
+### On a Mac
 
-### Anbernic (Knulli)
+<p align="center"><img src="docs/mac-main.png" alt="Main window: the save's party and boxes, the chosen Pokémon, and the vault" width="85%"></p>
 
-1. If Boxkeeper is running on the handheld, close it.
-2. Unzip `Boxkeeper-knulli.zip` into `roms/ports/` on the SD card, or over the network share
-   (Finder > Go > Connect to Server > `smb://` and the handheld's address).
-3. It appears under **Ports > Boxkeeper** (with its artwork after *Update gamelists*). The handheld finds saves in RetroArch's and DraStic's folders, in PokeDaisy's, and next to the ROMs.
+1. **Games** → pick a game and point it at its save (and, for a ROM hack, at its ROM).
+2. Click a Pokémon to see it. **Copy to vault** keeps a copy; drag or use **Put** to move vault Pokémon into a save.
+3. **Edit…** changes level, nature, shiny, friendship, held item, moves, IVs and EVs. **Bag…** edits items.
+4. **Save** writes the changes, after a backup. **Backups…** restores any earlier copy.
+5. **Saves…** shows every copy of a game's save (this Mac, a 3DS, an Analogue Pocket or EverDrive card, an
+   Anbernic) and which is newest. **Anbernic…** appears when a handheld's share is mounted and merges the two vaults.
 
-**Settings** (Start on the list of saves):
-- **Size**: Normal, Large or Extra large. Makes everything bigger on small screens. Boxkeeper also fits itself to the screen's shape (4:3, 3:2, 16:9).
-- **Layout**: Grid (box slots with a details panel) or List (one row per Pokémon).
-- **Look**: Modern (dark) or Classic PC (light).
-- **Check for updates**: with Wi-Fi on, downloads the newest release from this page and puts it in the next time you start Boxkeeper.
+<p align="center"><img src="docs/mac-edit.png" alt="Editor" width="49%"> <img src="docs/mac-bag.png" alt="Bag editor" width="49%"></p>
 
-<p align="center"><img src="docs/handheld-grid.png" width="45%"> <img src="docs/handheld-classic-list.png" width="40%"></p>
+## Supported games
 
-Controls: D-pad to move, **A** to edit or copy, **X** to switch to the vault, **B** back, **L/R** change box, **Start** for the menu (Save, Bag, Undo). Nothing is written until you choose Save, and the old save is backed up first in `PokemonVault/backups`.
+| Game | View & copy to vault | Put into | Edit | Bag | New / Event Pokémon | Notes |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| FireRed, LeafGreen, Ruby, Sapphire, Emerald | ✓ | ✓ | ✓ | ✓ | ✓ | Living dex helper on the Mac |
+| Diamond, Pearl, Platinum, HeartGold, SoulSilver | ✓ | ✓ | ✓ | ✓ | – | Takes Gen 3 and Gen 4 Pokémon |
+| Black, White, Black 2, White 2 | ✓ | ✓ | ✓ | ✓ | – | Takes Gen 3, 4 and 5 Pokémon |
+| CFRU hacks: Unbound, Radical Red, Odyssey… | ✓ | ✓ | ✓ | ✓\* | ✓ | Needs the hack's ROM. \*Bag found from the ROM: checked on Odyssey and Unbound |
+| pokeemerald-expansion hacks: Heart & Soul, Lazarus, Elite Redux… | ✓ | ✓ | ✓ | ✓\* | ✓ | Needs the hack's ROM. \*Checked on Lazarus |
+| Gen 1, 2, 6, 7, 8, 9 (Mac only) | ✓ | – | – | – | – | Read through PKHeX |
+
+**Checked by hand**: Odyssey, Unbound, Heart & Soul 2.0.4 and Lazarus saves from an Analogue Pocket and an Anbernic.
+Other hacks on the same engines usually work; if one doesn't, please open an issue with the hack's name and version.
+
+**Where the handheld looks for saves**: `saves/gba`, `saves/nds` (RetroArch, DraStic), `roms/gba`, `roms/nds`
+(next to the game) and PokeDaisy's saves folder. A hack's ROM is found next to the save or in `roms/gba`.
+
+## Requirements
+
+* **Mac**: Apple Silicon, macOS 12 Monterey or newer. The app isn't notarised, so after unzipping run once:
+  `xattr -cr "/Applications/Boxkeeper.app"`. Intel Macs, Windows and Linux desktops: build from source (below).
+* **Handheld**: an arm64 device running [Knulli](https://knulli.org) with Wi-Fi for updates (optional). Other
+  firmwares that run PortMaster ports (ROCKNIX, muOS, ArkOS) may work but are untested.
+* **Your own files**: the save, and for a ROM hack, the hack's ROM (read only, to learn its Pokémon, moves and items).
+
+## Limitations and restrictions
+
+* **Close the game first.** Editing a save while an emulator has it open means one of you overwrites the other.
+* **Pokémon only move up generations**, never down, as in the real games. A hack's own Pokémon (ones that exist
+  only in that hack) can't move into an official game.
+* **Legality is advisory.** Boxkeeper uses PKHeX's legality check and flags doubtful Pokémon, but it won't stop
+  you; edited Pokémon may not be legal for online play.
+* **DS games**: no living dex helper or event Pokémon yet, and TM lists aren't shown (those moves are listed under
+  "Every other move").
+* **ROM hacks**: party editing is limited to hacks where it has been checked; otherwise put the Pokémon in a box in
+  the game first. The Pokédex isn't updated when a Pokémon is put in.
+* **Handheld**: nicknames can't be typed yet. Saves on encrypted or cloud-only storage aren't found.
+* **No online features**: nothing is sent anywhere except the update check, which asks GitHub for the latest
+  release.
 
 ## Safety
 
-- A save is only written when you press **Save**, after a backup.
-- Saves the app can't read with confidence are opened read-only.
-- Updating a save on a device (3DS over ftpd, SD card) refuses to overwrite a copy that was played since your
-  last sync, unless you say so.
+* Nothing is written until you choose **Save**. The old save is backed up first (the newest 20 per save are kept)
+  and the new one is read back and checked before Boxkeeper says it's done.
+* Saves it can't read with confidence are opened read-only.
+* When sending a save to a device (3DS over ftpd, an SD card), it refuses to overwrite a copy that was played since
+  your last sync, unless you say so.
 
-## Building from source
+## Roadmap
 
-Needs the .NET 10 SDK.
+See [ROADMAP.md](ROADMAP.md) for what's planned. Ideas and bug reports are welcome as issues.
+
+## Building
+
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```
 dotnet test tests/Vault.Tests
-dotnet run --project src/Vault.App           # the desktop app (Mac, Windows, Linux)
-tools/make_mac_app.sh                         # Mac .app zip (works on Linux too)
-tools/make_knulli_port.sh                     # Knulli ports folder
+dotnet run --project src/Vault.App           # desktop app (Mac, Windows, Linux)
+tools/make_mac_app.sh                         # Boxkeeper.app zip (runs on Linux too)
+tools/make_knulli_port.sh                     # handheld ports folder
 ```
 
-Pushing a tag such as `v1.0` builds both zips and publishes a release (`.github/workflows/release.yml`).
-More detail on the code, the vault format and the save formats is in [DEVELOPING.md](DEVELOPING.md).
+Running the release workflow (`.github/workflows/release.yml`) with a tag builds both zips and publishes a release.
+Code layout, the vault format and save-format notes are in [DEVELOPING.md](DEVELOPING.md).
 
-## Licence and credits
+## Dependencies and credits
 
-GPLv3 (see [LICENSE](LICENSE)), because it builds on PKHeX.Core. Credits for PKHeX, its sprites, the
-Inter font and others are in [NOTICE.md](NOTICE.md).
+* [PKHeX.Core](https://github.com/kwsch/PKHeX) (GPLv3) by Kaphotics and contributors: save reading and writing,
+  legality checks, event data. Its artwork sprites are used for Pokémon pictures.
+* [Avalonia](https://avaloniaui.net) (MIT) for the desktop app; [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT)
+  and SDL2 (zlib) for the handheld; the [Inter](https://rsms.me/inter/) font (OFL).
+* Full notices are in [NOTICE.md](NOTICE.md). Boxkeeper is GPLv3 because it builds on PKHeX.Core.
 
-Pokémon is © Nintendo / Game Freak / Creatures. This is a fan project, not affiliated with them.
+Pokémon is © Nintendo / Game Freak / Creatures. This is a fan project and is not affiliated with them.

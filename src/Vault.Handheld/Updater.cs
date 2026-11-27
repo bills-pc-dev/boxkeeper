@@ -12,7 +12,7 @@ namespace Vault.Handheld;
 /// </summary>
 internal static class Updater
 {
-    public static string Repo => Environment.GetEnvironmentVariable("VAULT_UPDATE_REPO") ?? "mayob123/pokemon-vault";
+    public static string Repo => Environment.GetEnvironmentVariable("VAULT_UPDATE_REPO") ?? "mayob123/boxkeeper";
     /// <summary>The Knulli build's name in a release; the old name is still published for installs from before the rename.</summary>
     private static readonly string[] Assets = ["Boxkeeper-knulli.zip", "Pokemon-Vault-knulli.zip"];
 
