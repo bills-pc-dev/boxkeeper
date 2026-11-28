@@ -665,7 +665,7 @@ internal sealed partial class HandheldApp
         var map = !_inVault && _session != null ? _session.Map : IdMap.Retail;
         foreach (var mv in m.Moves.Where(s => s.Native != 0 || s.Move != 0).Take(4))
         {
-            if (my + 38 > H - 82)
+            if (my + 38 > H - 96)   // room for the legality line and the IVs line below
                 break;
             my += 38;
             Label(c, mv.Name, x + 14, my - 14, 14, Text, bold: true, maxW: W - x - 40);
@@ -701,8 +701,10 @@ internal sealed partial class HandheldApp
         c.DrawRect(0, 0, W, H, Paint(new SKColor(0, 0, 0, 150)));
         int w = Math.Min(520, W - 30), x = (W - w) / 2;
         var lines = Wrap(o.Body, 13, w - 40);
-        int h = 70 + lines.Count * 18 + o.Options.Count * 38;
-        int y = (H - h) / 2;
+        // On Large / Extra large the buttons get closer together so the whole box fits between the bars.
+        int step = Math.Clamp((H - 90 - 70 - lines.Count * 18) / Math.Max(1, o.Options.Count), 28, 38);
+        int h = 70 + lines.Count * 18 + o.Options.Count * step;
+        int y = Math.Max(44, (H - h) / 2);
         Fill(c, x, y, w, h, Panel, 12);
         Stroke(c, x, y, w, h, Accent, 12, 2);
         Label(c, o.Title, x + 20, y + 32, 16, Text, bold: true);
@@ -716,9 +718,9 @@ internal sealed partial class HandheldApp
         for (int i = 0; i < o.Options.Count; i++)
         {
             bool sel = i == o.Index;
-            Fill(c, x + 20, ly, w - 40, 32, sel ? Accent : PanelHi, 8);
-            Label(c, o.Options[i].Label, x + w / 2, ly + 21, 14, sel ? Pal.OnAccent : Text, bold: true, center: true, maxW: w - 50);
-            ly += 38;
+            Fill(c, x + 20, ly, w - 40, step - 6, sel ? Accent : PanelHi, 8);
+            Label(c, o.Options[i].Label, x + w / 2, ly + (step - 6) / 2 + 5, 14, sel ? Pal.OnAccent : Text, bold: true, center: true, maxW: w - 50);
+            ly += step;
         }
     }
 

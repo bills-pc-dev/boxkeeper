@@ -92,9 +92,16 @@ internal static class Program
             app.Scan();
             foreach (var k in (Opt(args, "keys") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
                 app.Press(Enum.Parse<Btn>(k, ignoreCase: true));
-            using var bmp = new SKBitmap(HandheldApp.W, HandheldApp.H);
+            // Drawn at the screen's pixels, as on the device (720x480 unless --screen says otherwise).
+            var (px, py) = Opt(args, "screen") is { } sc && sc.Split('x') is [var a0, var b0] ? (int.Parse(a0), int.Parse(b0)) : (720, 480);
+            if (px < HandheldApp.W || py < HandheldApp.H)
+                (px, py) = (HandheldApp.W, HandheldApp.H);
+            using var bmp = new SKBitmap(px, py);
             using (var c = new SKCanvas(bmp))
+            {
+                c.Scale((float)px / HandheldApp.W, (float)py / HandheldApp.H);
                 app.Draw(c);
+            }
             using var f = File.Create(shot);
             bmp.Encode(f, SKEncodedImageFormat.Png, 100);
             Console.WriteLine($"wrote {shot}");
@@ -138,22 +145,28 @@ internal static class Program
             if (texture != IntPtr.Zero)
                 Sdl.SDL_DestroyTexture(texture);
             bmp?.Dispose();
-            Sdl.SDL_RenderSetLogicalSize(renderer, HandheldApp.W, HandheldApp.H);
-            texture = Sdl.SDL_CreateTexture(renderer, Sdl.PixelFormatArgb8888, Sdl.TextureAccessStreaming, HandheldApp.W, HandheldApp.H);
-            bmp = new SKBitmap(new SKImageInfo(HandheldApp.W, HandheldApp.H, SKColorType.Bgra8888, SKAlphaType.Premul));
+            // Drawn at the screen's own pixels (Large / Extra large scale the drawing, not a blurry upscale).
+            int pw = sw >= HandheldApp.W && sh >= HandheldApp.H ? sw : HandheldApp.W;
+            int ph = sw >= HandheldApp.W && sh >= HandheldApp.H ? sh : HandheldApp.H;
+            Sdl.SDL_RenderSetLogicalSize(renderer, pw, ph);
+            texture = Sdl.SDL_CreateTexture(renderer, Sdl.PixelFormatArgb8888, Sdl.TextureAccessStreaming, pw, ph);
+            bmp = new SKBitmap(new SKImageInfo(pw, ph, SKColorType.Bgra8888, SKAlphaType.Premul));
         }
         Canvas();
         OpenPads();
 
         void Present()
         {
-            if (app.CanvasChanged || bmp!.Width != HandheldApp.W || bmp.Height != HandheldApp.H)
+            if (app.CanvasChanged)
             {
                 app.CanvasChanged = false;
                 Canvas();
             }
             using (var c = new SKCanvas(bmp!))
+            {
+                c.Scale((float)bmp!.Width / HandheldApp.W, (float)bmp.Height / HandheldApp.H);
                 app.Draw(c);
+            }
             Sdl.SDL_UpdateTexture(texture, IntPtr.Zero, bmp!.GetPixels(), bmp.RowBytes);
             Sdl.SDL_RenderClear(renderer);
             Sdl.SDL_RenderCopy(renderer, texture, IntPtr.Zero, IntPtr.Zero);
