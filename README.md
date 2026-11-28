@@ -35,17 +35,89 @@ Get the latest from **[Releases](../../releases/latest)**:
 | `Boxkeeper-mac.zip` | Apple Silicon Macs, macOS 12 or newer |
 | `Boxkeeper-knulli.zip` | 64-bit handhelds running Knulli (see [Which handhelds work](#which-handhelds-work)) |
 
+## Installing on a handheld, step by step
+
+You only do this once. After that, Boxkeeper updates itself over Wi-Fi (**Start** on the home screen →
+**Check for updates**).
+
+**1. Download.** On your computer, download `Boxkeeper-knulli.zip` from [Releases](../../releases/latest) and
+double-click it to unzip. You get a folder with two things inside: `Boxkeeper.sh` and a folder called
+`PokemonVault`. Keep both.
+
+**2. Open the handheld's files on your computer.** Pick whichever is easier:
+
+<details open>
+<summary><b>Over Wi-Fi (no need to take the card out)</b></summary>
+
+1. On the handheld, turn on Wi-Fi: **Start** → **Network settings** → turn Wi-Fi on and pick your network.
+   The handheld and the computer must be on the same Wi-Fi.
+2. Still on the handheld, make a note of its **IP address** on that screen (it looks like `192.168.1.23`).
+3. On a **Mac**: in Finder, choose **Go → Connect to Server…** (or press ⌘K), type `smb://knulli.local` and
+   click **Connect**. If that doesn't find it, type `smb://` followed by the IP address instead, for example
+   `smb://192.168.1.23`. Choose **Guest** if it asks how to connect, then pick the **share** folder.
+4. On **Windows**: open File Explorer, click the address bar, type `\\KNULLI\share` and press Enter. If that
+   doesn't work, type `\\192.168.1.23\share` with your handheld's IP address instead.
+5. You now see the handheld's folders (`roms`, `saves`, `bios`…). Leave the handheld switched on and awake
+   while you copy. If it goes to sleep, the copy stops.
+
+</details>
+
+<details>
+<summary><b>With the SD card</b></summary>
+
+1. Switch the handheld **off** properly (**Start** → **Quit** → **Shutdown**), then take out the SD card that has
+   your games on it. On two-card handhelds, that's usually the card in the second slot (TF2).
+2. Put the card in your computer, using an adapter if you need one.
+3. Open the drive called **SHARE** (on some cards it's just the only drive that has a `roms` folder in it).
+   If your computer offers to "format" or "repair" the card, click **Cancel**.
+
+</details>
+
+**3. Copy Boxkeeper in.** Open the `roms` folder, then the `ports` folder inside it. Drag **both**
+`Boxkeeper.sh` and the `PokemonVault` folder into `ports`. When it's done you should have:
+
+```
+roms/
+  ports/
+    Boxkeeper.sh
+    PokemonVault/
+```
+
+If you used the SD card, eject it properly (Mac: the ⏏ button next to it in Finder; Windows: **Safely Remove**)
+before taking it out, then put it back in the handheld.
+
+**4. Start it.** On the handheld, go to **Ports** → **Boxkeeper**. If Ports doesn't show it yet, open the
+**Start** menu → **Game settings** → **Update gamelists** (or just restart the handheld). The first start takes a
+few seconds while it looks for saves.
+
+**Updating later.** Boxkeeper: **Start** on the home screen → **Check for updates**, then quit and start it
+again. No computer needed. If the handheld has no Wi-Fi, repeat steps 1 to 3 and say **Replace** when asked.
+
+**Getting saves onto the handheld.** Boxkeeper finds saves in `saves/gba` and `saves/nds` (RetroArch, DraStic),
+next to the game in `roms/gba` and `roms/nds`, and in PokeDaisy's saves folder. To bring a save from somewhere
+else (an Analogue Pocket, a flash cart, an emulator on your computer), copy it into `saves/gba` (or
+`saves/nds`) the same way as above, and give it the **same name as the game file** with `.srm` (GBA, RetroArch)
+or `.sav` at the end, e.g. `Pokemon Emerald.gba` → `Pokemon Emerald.srm`. Then choose **Look again** on a grey
+tile, or restart Boxkeeper.
+
+**Something wrong?** Open an issue with the "Handheld report" form, and a photo if you can.
+
 ## How to use it
 
 ### On a handheld
+
+The home screen shows a tile for every game Boxkeeper found a save for, with the trainer and play time. Grey
+tiles are games it supports but hasn't found a save for yet: choose one to see where it looks.
+
+<p align="center"><img src="docs/handheld-home.png" alt="Home screen: a coloured tile for each game with a save, grey tiles for supported games without one" width="70%"></p>
 
 <p align="center"><img src="docs/guide-handheld.png" alt="Pick a save, choose a Pokémon, edit it, copy it to the vault, put it into another game, save"></p>
 
 Controls: **D-pad** move · **A** choose · **B** back · **X** save ⇄ vault · **L/R** change box · **Start** menu
 (Save, Bag, New Pokémon, Event Pokémon, Undo) · **Select + Start** quit.
 
-**Settings** (Start on the list of saves): **Size** (Normal, Large, Extra large) makes everything bigger on small
-screens, **Layout** switches between the box grid and a list, **Look** switches between Modern and Classic PC, and
+**Settings** (Start on the home screen): **Size** (Normal, Large, Extra large) makes text and pictures bigger,
+showing fewer rows at a time, **Layout** switches between the box grid and a list, **Look** switches between Modern and Classic PC, and
 **Check for updates** downloads the newest release over Wi-Fi. Boxkeeper fits itself to any screen shape
 (4:3, 3:2, 16:9).
 

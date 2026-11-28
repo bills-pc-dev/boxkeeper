@@ -81,7 +81,8 @@ internal sealed partial class HandheldApp
     public void Scan()
     {
         _saves = _find();
-        _saveIdx = Math.Clamp(_saveIdx, 0, Math.Max(0, _saves.Count - 1));
+        _home = null;
+        _saveIdx = Math.Clamp(_saveIdx, 0, Math.Max(0, HomeTiles().Count - 1));
         _status = _saves.Count == 0 ? "No Pokémon saves found on the card." : (_saves.Count == 1 ? "1 save found." : $"{_saves.Count} saves found.");
     }
 
@@ -124,12 +125,21 @@ internal sealed partial class HandheldApp
 
     private void PressSaves(Btn b)
     {
-        int n = _saves?.Count ?? 0;
+        var tiles = HomeTiles();
+        int n = tiles.Count, cols = HomeCols;
         switch (b)
         {
-            case Btn.Up when n > 0: _saveIdx = (_saveIdx + n - 1) % n; break;
-            case Btn.Down when n > 0: _saveIdx = (_saveIdx + 1) % n; break;
-            case Btn.A when n > 0: OpenSave(_saves![_saveIdx]); break;
+            case Btn.Left when n > 0: _saveIdx = Math.Max(0, _saveIdx - 1); break;
+            case Btn.Right when n > 0: _saveIdx = Math.Min(n - 1, _saveIdx + 1); break;
+            case Btn.Up when n > 0: _saveIdx = _saveIdx - cols >= 0 ? _saveIdx - cols : _saveIdx; break;
+            case Btn.Down when n > 0: _saveIdx = Math.Min(n - 1, _saveIdx + cols); break;
+            case Btn.A when n > 0:
+                var t = tiles[_saveIdx];
+                if (t.Save != null)
+                    OpenSave(t.Save);
+                else
+                    Ask($"No {t.Title} save found yet", t.Help, ("OK", () => { }), ("Look again", Scan));
+                break;
             case Btn.X:
                 _inVault = true;
                 _session = null;
@@ -526,30 +536,7 @@ internal sealed partial class HandheldApp
         }
     }
 
-    private void DrawSaves(SKCanvas c)
-    {
-        Label(c, "SAVES ON THIS CARD", 14, 64, 12, Dim, bold: true);
-        var list = _saves!;
-        if (list.Count == 0)
-        {
-            Label(c, "No GBA or DS Pokémon saves found in saves/, roms/gba, roms/nds or PokeDaisy's saves.", 14, 100, 14, Text);
-            return;
-        }
-        int rowH = 46, visible = (H - 110) / rowH;
-        int first = Math.Clamp(_saveIdx - visible / 2, 0, Math.Max(0, list.Count - visible));
-        for (int i = first; i < Math.Min(list.Count, first + visible); i++)
-        {
-            var f = list[i];
-            int y = 76 + (i - first) * rowH;
-            bool sel = i == _saveIdx;
-            Fill(c, 10, y, W - 20, rowH - 6, sel ? PanelHi : Panel, 8);
-            if (sel)
-                Stroke(c, 10, y, W - 20, rowH - 6, Accent, 8);
-            Label(c, f.Title, 24, y + 18, 15, Text, bold: true);
-            Label(c, $"{f.View.GameName} · {f.View.Trainer} · {f.View.PlayTime} · {f.View.AllMons.Count()} Pokémon", 24, y + 34, 12, Dim);
-            Label(c, f.Where + (f.Rom != null ? " + ROM" : ""), W - 24, y + 26, 12, f.Where == "PokeDaisy" ? Gold : Dim, right: true);
-        }
-    }
+    private void DrawSaves(SKCanvas c) => DrawHome(c);
 
     private void DrawBoxes(SKCanvas c)
     {
