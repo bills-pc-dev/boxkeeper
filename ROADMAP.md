@@ -13,8 +13,8 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [x] Handheld app for Knulli: editing, IVs and EVs, New and Event Pokémon
 - [x] Handheld settings: size, grid or list layout, Modern or Classic PC look, any screen shape
 - [x] Updates over Wi-Fi on the handheld
-- [x] Legality on every Pokémon: a red ✕ on the box, a Legal / Not legal chip and the reason (retail games)
-- [x] Trade evolutions in the Mac editor (Kadabra, Onix with a Metal Coat, Clamperl…), item used up as in the games
+- [x] Legality on every Pokémon, on the Mac and the handheld: a red ✕ in the boxes, Legal / Not legal and the reason (official games)
+- [x] Trade evolutions on the Mac and the handheld (Kadabra, Onix with a Metal Coat, Clamperl…), item used up as in the games
 - [x] Saves… screen on the Mac (every copy of a save, which is newest) and vault sync with a handheld
 
 ## Next

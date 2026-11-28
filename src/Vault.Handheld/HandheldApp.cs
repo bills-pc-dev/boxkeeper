@@ -91,6 +91,9 @@ internal sealed partial class HandheldApp
 
     public void Press(Btn b)
     {
+        // A message stays until the next move, so it never hides the controls for long (work in progress ends in "…").
+        if (b is Btn.Up or Btn.Down or Btn.Left or Btn.Right or Btn.L or Btn.R && !_status.EndsWith('…'))
+            _status = "";
         if (_overlay is { } o)
         {
             switch (b)
@@ -208,6 +211,20 @@ internal sealed partial class HandheldApp
         return _box < 0 ? v.Party.ElementAtOrDefault(_cursor) : v.Boxes[_box].Slots.ElementAtOrDefault(_cursor);
     }
 
+    private void TradeEvolve(TradeEvolution.Option evo)
+    {
+        try
+        {
+            int box = _box < 0 ? SaveSession.Party : _box;
+            var c = _session!.StageEdit(box, _cursor, new MonEdit { EvolveTo = evo.To });
+            _status = $"Evolved into {evo.ToName}" + (evo.ItemName.Length > 0 ? $" (used its {evo.ItemName})" : "") + ". Press Start to save it to the card.";
+        }
+        catch (Exception ex)
+        {
+            Ask("Can't evolve it", ex.Message, ("OK", () => { }));
+        }
+    }
+
     private void Options()
     {
         var m = Selected();
@@ -219,6 +236,11 @@ internal sealed partial class HandheldApp
             var opts = new List<(string, Action)>();
             if (!m.IsEgg)
                 opts.Add(("Edit (moves, level, nature, item, IVs, EVs)", OpenEditor));
+            if (_session!.GetPk(_box < 0 ? SaveSession.Party : _box, _cursor) is { } pk)
+                foreach (var evo in TradeEvolution.Options(pk))
+                    opts.Add(evo.Ready
+                        ? ($"Evolve into {evo.ToName} (as if traded)", () => TradeEvolve(evo))
+                        : ($"Evolve into {evo.ToName}: hold a {evo.ItemName} first", () => { }));
             opts.Add(("Copy to vault", () => CopyToVault(m)));
             opts.Add(($"Copy all of {where} to the vault", CopyBoxToVault));
             opts.Add(("Cancel", () => { }));
@@ -495,7 +517,13 @@ internal sealed partial class HandheldApp
             : "A edit / copy   X vault   L/R box   Start menu   B back";
         if (_session is { Dirty: true } s)
             hint = $"{s.Changes.Count} unsaved · " + hint;
-        Label(c, _status.Length > 0 ? _status : hint, 12, H - 10, 12, _status.Length > 0 ? Text : Dim);
+        Label(c, hint, 12, H - 10, 12, Dim, maxW: W - 24);
+        if (_status.Length > 0)
+        {
+            // Messages sit just above the controls instead of replacing them.
+            Fill(c, 0, H - 56, W, 26, PanelHi);
+            Label(c, _status, 12, H - 38, 12, Text, maxW: W - 24);
+        }
     }
 
     private void DrawSaves(SKCanvas c)
@@ -561,7 +589,11 @@ internal sealed partial class HandheldApp
             if (pending)
                 c.DrawCircle(x + Cell - 9, y + 9, 4, Paint(Gold));
             if (i < slots.Length && slots[i] is { } m)
+            {
                 Sprite(c, m, x + 3, y + 5, Cell - 6, Cell - 10);
+                if (LegalityOf(m) is (false, _))
+                    Cross(c, x + 10, y + Cell - 12);
+            }
         }
         Details(c, Selected(), GridX + Cols * Cell + 16, 50);
     }
@@ -595,6 +627,8 @@ internal sealed partial class HandheldApp
             string name = m.IsEgg ? "Egg" : (m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName) + (m.IsShiny ? " ★" : "");
             float half = (W - 100) * 0.45f;
             Label(c, name, 92, ry + 19, 14, Text, bold: true, maxW: half);
+            if (LegalityOf(m) is (false, _))
+                Cross(c, 20, ry + 11);
             Label(c, m.IsEgg ? "" : $"Lv {m.Level}  ·  {m.Nature}", 92, ry + 35, 11, Dim, maxW: half);
             if (m.IsEgg)
                 continue;
@@ -640,8 +674,27 @@ internal sealed partial class HandheldApp
             Label(c, f?.Line ?? "", x + 14, my + 2, 11, Dim, maxW: W - x - 40);
         }
         int iy = H - 62;
+        if (LegalityOf(m) is (var legal, var why))
+            Label(c, legal ? "Legal" : $"Not legal: {why}", x + 14, iy - 18, 11, legal ? Green : Bad, bold: !legal, maxW: pw - 24);
         Label(c, $"IVs {string.Join("/", m.Ivs)}   EVs {m.Evs.Sum()}   Friendship {m.Friendship}", x + 14, iy, 11, Dim, maxW: pw - 24);
     }
+
+    private static readonly SKColor Bad = new(0xE5, 0x48, 0x4D);
+
+    /// <summary>A small red cross (the font has no ✕): this Pokémon fails the legality check.</summary>
+    private static void Cross(SKCanvas c, float cx, float cy)
+    {
+        using var p = new SKPaint { Color = Bad, StrokeWidth = 2.5f, IsAntialias = true, StrokeCap = SKStrokeCap.Round };
+        c.DrawLine(cx - 4, cy - 4, cx + 4, cy + 4, p);
+        c.DrawLine(cx - 4, cy + 4, cx + 4, cy - 4, p);
+    }
+
+    // PKHeX's check is slow enough to notice on a full box, so each Pokémon is checked once.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MonRecord, Tuple<(bool, string)?>> LegalityCache = new();
+
+    /// <summary>Legal or not, and why; null for hacks and ports (PKHeX can't judge their Pokémon).</summary>
+    private static (bool Legal, string Why)? LegalityOf(MonRecord m) =>
+        LegalityCache.GetValue(m, mon => Tuple.Create(Legality.Check(mon))).Item1;
 
     private void DrawOverlay(SKCanvas c, Overlay o)
     {

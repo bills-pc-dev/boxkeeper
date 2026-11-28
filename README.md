@@ -19,6 +19,9 @@ Supports the following:
 * Moving Pokémon up a generation: GBA to Gen 4 (like Pal Park), Gen 4 to Gen 5 (like Poké Transfer)
 * All 123 real Gen 3 event distributions, made exactly as they were given out
 
+> **Made with AI.** Almost all of Boxkeeper's code, tests, docs and its logo were written by an AI, Claude by
+> Anthropic, working under a human maintainer's direction. See [AI disclosure](#ai-disclosure) for the details.
+
 > **Disclaimer.** Boxkeeper includes no ROMs, saves or game data; you bring your own. It changes save files:
 > it backs up first and checks every write, but keep your own copies too. Please don't use it to cheat in
 > online or competitive play. Not affiliated with Nintendo, Game Freak or The Pokémon Company.
@@ -126,6 +129,27 @@ tools/make_knulli_port.sh                     # handheld ports folder
 
 Running the release workflow (`.github/workflows/release.yml`) with a tag builds both zips and publishes a release.
 Code layout, the vault format and save-format notes are in [DEVELOPING.md](DEVELOPING.md).
+
+## AI disclosure
+
+Boxkeeper is an AI-written project, and it's said up front so you can decide how much to trust it.
+
+* **Who wrote what.** The code, the tests, this README and the other docs, the release workflow and the logo
+  (drawn by a script, `tools/make_icon.py`) were written by Claude, Anthropic's AI model, through Claude Code.
+  Nearly every commit is authored `Claude <noreply@anthropic.com>`. A human maintainer chose the features, made
+  the design calls, reviewed the results and tested the app on a real Mac and Anbernic handheld with real saves.
+* **How it was checked.** Every change goes through the automated test suite (`tests/Vault.Tests`, over 100
+  tests that build and read back real save formats), and the release workflow runs those tests before it
+  publishes anything. Screens are checked from headless screenshots. Hand tests on real hardware cover the main
+  paths, but not every game and hack: see [Limitations](#limitations-and-restrictions).
+* **What is not AI.** Save reading and writing for the official games, legality checks and event data come from
+  [PKHeX.Core](https://github.com/kwsch/PKHeX), which is written by people. Pokémon pictures are PKHeX's artwork
+  or are read from your own ROM. No AI-generated images of Pokémon are included.
+* **No AI at run time.** Boxkeeper doesn't call any AI service. It never sends your saves, ROMs or anything else
+  anywhere but your own devices: its only connections are the optional update check against this repository's
+  GitHub releases and transfers you start yourself (sending a save to your 3DS over ftpd, for example).
+* **Mistakes.** AI-written code can be wrong in confident-looking ways. Boxkeeper backs up before every write and
+  reads each write back, but keep your own copies, and please report anything odd as an issue.
 
 ## Dependencies and credits
 

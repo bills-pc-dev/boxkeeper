@@ -28,6 +28,9 @@ public sealed partial class MainWindow : Window
     private bool _closeConfirmed;
     private PortTable? _table;
     private string? _romName;
+    /// <summary>The save the ROM table belongs to (null: whichever save is opened next). Any other save drops it,
+    /// so one hack's moves and names never show up in another game.</summary>
+    private string? _tableFor;
     private VaultStore _vault;
     private int _saveBox, _vaultBox;
     private MonRecord? _selected;
@@ -82,6 +85,17 @@ public sealed partial class MainWindow : Window
             Refresh();
             return;
         }
+        if (_table != null)
+        {
+            if (_tableFor == null)
+                _tableFor = path;
+            else if (!string.Equals(Path.GetFullPath(_tableFor), Path.GetFullPath(path), StringComparison.Ordinal))
+            {
+                _table = null;
+                _romName = null;
+                _tableFor = null;
+            }
+        }
         try
         {
             _session = SaveSession.Open(path, reader, _table);
@@ -109,6 +123,7 @@ public sealed partial class MainWindow : Window
         {
             _table = RomTable.FromRom(path);
             _romName = Path.GetFileNameWithoutExtension(path);
+            _tableFor = _save?.Path;
             _status = $"Names now come from {Path.GetFileName(path)}";
             if (_save != null)
             {
@@ -216,6 +231,7 @@ public sealed partial class MainWindow : Window
         _dialog = null;
         _table = null;
         _romName = null;
+        _tableFor = g.SavePath;
         if (g.RomPath != null && File.Exists(g.RomPath))
         {
             try
