@@ -17,6 +17,10 @@ internal sealed partial class HandheldApp
         public required List<PickRow> Rows { get; init; }
         public required Action<ushort> Chosen { get; init; }
         public int Index { get; set; }
+        /// <summary>Optional orders Y cycles through (e.g. by number, by name, by generation).</summary>
+        public (string Name, Func<List<PickRow>> Rows)[]? Sorts { get; init; }
+        public int Sort { get; set; }
+        public List<PickRow> Current { get; set; } = [];
     }
 
     private Picker? _picker;
@@ -24,18 +28,35 @@ internal sealed partial class HandheldApp
     private void OpenPicker(string title, List<PickRow> rows, ushort current, Action<ushort> chosen)
     {
         int at = rows.FindIndex(r => !r.Header && r.Value == current);
-        _picker = new Picker { Title = title, Rows = rows, Chosen = chosen, Index = at >= 0 ? at : rows.FindIndex(r => !r.Header) };
+        _picker = new Picker { Title = title, Rows = rows, Chosen = chosen, Index = at >= 0 ? at : rows.FindIndex(r => !r.Header), Current = rows };
+    }
+
+    private void OpenSortedPicker(string title, (string Name, Func<List<PickRow>> Rows)[] sorts, Action<ushort> chosen)
+    {
+        var rows = sorts[0].Rows();
+        _picker = new Picker { Title = title, Rows = rows, Chosen = chosen, Sorts = sorts, Current = rows, Index = rows.FindIndex(r => !r.Header) };
+    }
+
+    private static void Resort(Picker p)
+    {
+        if (p.Sorts is not { Length: > 1 } sorts)
+            return;
+        ushort keep = p.Current[p.Index].Value;
+        p.Sort = (p.Sort + 1) % sorts.Length;
+        p.Current = sorts[p.Sort].Rows();
+        int at = p.Current.FindIndex(r => !r.Header && r.Value == keep);
+        p.Index = at >= 0 ? at : p.Current.FindIndex(r => !r.Header);
     }
 
     private void PressPicker(Picker p, Btn b)
     {
-        int n = p.Rows.Count;
+        int n = p.Current.Count;
         int Step(int from, int d)
         {
             int i = Math.Clamp(from + d, 0, n - 1);
-            while (p.Rows[i].Header && i + Math.Sign(d) is >= 0 and var nx && nx < n)
+            while (p.Current[i].Header && i + Math.Sign(d) is >= 0 and var nx && nx < n)
                 i = nx;
-            return p.Rows[i].Header ? from : i;
+            return p.Current[i].Header ? from : i;
         }
         switch (b)
         {
@@ -43,27 +64,41 @@ internal sealed partial class HandheldApp
             case Btn.Down: p.Index = Step(p.Index, 1); break;
             case Btn.Left: p.Index = Step(p.Index, -PickVisible); break;
             case Btn.Right: p.Index = Step(p.Index, PickVisible); break;
+            case Btn.Y: Resort(p); break;
+            case Btn.L or Btn.R when p.Current.Any(r => r.Header):
+            {
+                // Jump to the next / previous group (a generation, say).
+                int d = b == Btn.R ? 1 : -1, i = p.Index + d;
+                while (i >= 0 && i < n && !p.Current[i].Header) i += d;
+                if (b == Btn.L)
+                {
+                    i--; // the header above this group's first row: go to the group before it
+                    while (i >= 0 && !p.Current[i].Header) i--;
+                }
+                p.Index = Step(Math.Clamp(i, 0, n - 1), 1);
+                break;
+            }
             case Btn.L or Btn.R:
             {
                 // Jump to the next / previous starting letter.
-                char Letter(int i) => p.Rows[i].Label.Length > 0 ? char.ToUpperInvariant(p.Rows[i].Label[0]) : ' ';
+                char Letter(int i) => p.Current[i].Label.Length > 0 ? char.ToUpperInvariant(p.Current[i].Label[0]) : ' ';
                 int d = b == Btn.R ? 1 : -1, i = p.Index;
                 char cur = Letter(i);
-                while (i + d >= 0 && i + d < n && (p.Rows[i + d].Header || Letter(i + d) == cur))
+                while (i + d >= 0 && i + d < n && (p.Current[i + d].Header || Letter(i + d) == cur))
                     i += d;
                 if (b == Btn.L)
                 {
                     if (i + d >= 0) i += d;
                     char c2 = Letter(i);
-                    while (i - 1 >= 0 && !p.Rows[i - 1].Header && Letter(i - 1) == c2) i--;
+                    while (i - 1 >= 0 && !p.Current[i - 1].Header && Letter(i - 1) == c2) i--;
                 }
                 else if (i + d < n) i += d;
-                p.Index = p.Rows[i].Header ? Step(i, d) : i;
+                p.Index = p.Current[i].Header ? Step(i, d) : i;
                 break;
             }
             case Btn.A:
                 _picker = null;
-                p.Chosen(p.Rows[p.Index].Value);
+                p.Chosen(p.Current[p.Index].Value);
                 break;
             case Btn.B: _picker = null; break;
         }
@@ -77,13 +112,15 @@ internal sealed partial class HandheldApp
         int x = 40, w = W - 80, y = 46, h = H - 84;
         Fill(c, x, y, w, h, Panel, 12);
         Stroke(c, x, y, w, h, Accent, 12, 2);
-        Label(c, p.Title, x + 18, y + 28, 15, Text, bold: true);
-        Label(c, $"{p.Index + 1}/{p.Rows.Count}", x + w - 18, y + 28, 12, Dim, right: true);
+        Label(c, p.Title, x + 18, y + 28, 15, Text, bold: true, maxW: w - 200);
+        if (p.Sorts is { Length: > 1 } sorts)
+            Label(c, $"By {sorts[p.Sort].Name} · Y to change", x + w - 90, y + 28, 12, Gold, right: true);
+        Label(c, $"{p.Index + 1}/{p.Current.Count}", x + w - 18, y + 28, 12, Dim, right: true);
         int rowH = 38;
-        int first = Math.Clamp(p.Index - PickVisible / 2, 0, Math.Max(0, p.Rows.Count - PickVisible));
-        for (int i = first; i < Math.Min(p.Rows.Count, first + PickVisible); i++)
+        int first = Math.Clamp(p.Index - PickVisible / 2, 0, Math.Max(0, p.Current.Count - PickVisible));
+        for (int i = first; i < Math.Min(p.Current.Count, first + PickVisible); i++)
         {
-            var r = p.Rows[i];
+            var r = p.Current[i];
             int ry = y + 40 + (i - first) * rowH;
             if (r.Header)
             {
@@ -481,25 +518,54 @@ internal sealed partial class HandheldApp
     {
         _box = c.Box;
         _cursor = c.Slot;
-        _status = $"{what} is in {_session!.View.Boxes[c.Box].Name}, slot {c.Slot + 1}. Press Start to save it to the card.";
+        _status = $"{what}{(c.Preview.Level > 0 ? $" (Lv {c.Preview.Level})" : "")} is in {_session!.View.Boxes[c.Box].Name}, slot {c.Slot + 1}. Press Start to save it to the card.";
     }
+
+    private static readonly (int Last, string Region)[] Generations =
+        [(151, "Kanto"), (251, "Johto"), (386, "Hoenn"), (493, "Sinnoh"), (649, "Unova"), (721, "Kalos"), (809, "Alola"), (905, "Galar"), (1025, "Paldea")];
+
+    private static int GenOf(ushort sp) => Array.FindIndex(Generations, g => sp <= g.Last) + 1;
 
     private void NewPokemon()
     {
         if (NewSlot("New Pokémon") is not { } at)
             return;
-        var rows = _session!.NewSpecies().Select(n => new PickRow(Names.SpeciesName(n), $"#{n:000}", n))
-            .OrderBy(r => r.Label, StringComparer.OrdinalIgnoreCase).ToList();
-        OpenPicker("New Pokémon: which one?", rows, 0, sp =>
+        var species = _session!.NewSpecies().ToList();
+        PickRow Row(ushort n) => new(Names.SpeciesName(n), $"#{n:000} · Gen {GenOf(n)}", n);
+        List<PickRow> ByNumber()
+        {
+            var rows = new List<PickRow>();
+            foreach (var g in species.OrderBy(n => n).GroupBy(GenOf))
+            {
+                var (_, region) = Generations[Math.Max(0, g.Key - 1)];
+                rows.Add(new PickRow($"Generation {g.Key} · {region} ({g.Count()})", "", 0, Header: true));
+                rows.AddRange(g.Select(Row));
+            }
+            return rows;
+        }
+        List<PickRow> ByName() => species.Select(Row).OrderBy(r => r.Label, StringComparer.OrdinalIgnoreCase).ToList();
+        OpenSortedPicker("New Pokémon: which one?", [("number", ByNumber), ("name", ByName)], sp =>
         {
             var levels = new[] { 1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100 }
                 .Select(l => new PickRow($"Level {l}", "", (ushort)l)).ToList();
             OpenPicker($"{Names.SpeciesName(sp)}: what level?", levels, 5, lv =>
             {
-                try { Placed(_session!.StageNew(sp, lv, at.Box, at.Slot), Names.SpeciesName(sp)); }
-                catch (Exception e) { Ask("Couldn't make it", e.Message, ("OK", () => { })); }
+                var games = _session!.LegalOrigins(sp);
+                if (games.Count == 0)
+                {
+                    Make(sp, lv, null);
+                    return;
+                }
+                var rows = games.Select((g, i) => new PickRow(g.Name, i == 0 ? "This save's game (recommended)" : "Caught there, then traded over", (ushort)i)).ToList();
+                OpenPicker($"{Names.SpeciesName(sp)}: caught in which game?", rows, 0, i => Make(sp, lv, games[i].Version));
             });
         });
+
+        void Make(ushort sp, int lv, PKHeX.Core.GameVersion? from)
+        {
+            try { Placed(_session!.StageNew(sp, lv, at.Box, at.Slot, from), Names.SpeciesName(sp)); }
+            catch (Exception e) { Ask("Couldn't make it", e.Message, ("OK", () => { })); }
+        }
     }
 
     private void EventPokemon()

@@ -116,6 +116,13 @@ tiles are games it supports but hasn't found a save for yet: choose one to see w
 Controls: **D-pad** move · **A** choose · **B** back · **X** save ⇄ vault · **L/R** change box · **Start** menu
 (Save, Bag, New Pokémon, Event Pokémon, Undo) · **Select + Start** quit.
 
+**A** on a Pokémon also offers **Why isn't it legal?** (every problem PKHeX finds, in full) and **Remove** (from a save:
+written when you save, backed up first; from the vault: its files move to the vault's `released` folder). In
+**New Pokémon** the list is by National Dex number in generation groups (**L/R** jump a generation, **Y** sorts by
+name). For FireRed, LeafGreen, Ruby, Sapphire and Emerald you then pick the game it was caught in, and Boxkeeper
+makes it from a real encounter there, so it passes PKHeX's legality check (the level is raised if it can't legally
+be that low). Pokémon hatched from an egg show met level 0, as in the real games.
+
 **Settings** (Start on the home screen): **Size** (Normal, Large, Extra large) makes text and pictures bigger,
 showing fewer rows at a time, **Layout** switches between the box grid and a list, **Look** switches between Modern and Classic PC, and
 **Check for updates** downloads the newest release over Wi-Fi. Boxkeeper fits itself to any screen shape

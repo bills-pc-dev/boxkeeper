@@ -15,6 +15,31 @@ public static class Legality
         return text.TrimStart('-', ' ', '*').TrimEnd('.') + ".";
     }
 
+    /// <summary>Everything PKHeX flags, one plain line each (empty when it's legal).</summary>
+    public static List<string> AllProblems(LegalityAnalysis la)
+    {
+        if (la.Valid)
+            return [];
+        var lines = la.Report().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(l => l.Length > 0 && !l.StartsWith("Legal", StringComparison.OrdinalIgnoreCase) && !l.StartsWith("===", StringComparison.Ordinal))
+            .Select(l => l.TrimStart('-', ' ', '*').TrimEnd('.') + ".")
+            .Distinct().ToList();
+        return lines.Count > 0 ? lines : ["Not legal."];
+    }
+
+    /// <summary>Every problem PKHeX finds with a vault or save Pokémon; null when it can't be checked (see <see cref="Check"/>).</summary>
+    public static List<string>? Problems(MonRecord m)
+    {
+        try
+        {
+            return DsTarget.Decode(m) is { } pk ? AllProblems(new LegalityAnalysis(pk)) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Legality of a vault Pokémon whose real struct the vault kept (retail Gen 3, DS games). Null when the vault only has
     /// a summary (hacks and ports): their moves, items and places aren't the real games', so PKHeX can't judge them.

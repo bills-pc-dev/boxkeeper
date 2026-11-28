@@ -253,18 +253,24 @@ internal sealed partial class HandheldApp
                         : ($"Evolve into {evo.ToName}: hold a {evo.ItemName} first", () => { }));
             opts.Add(("Copy to vault", () => CopyToVault(m)));
             opts.Add(($"Copy all of {where} to the vault", CopyBoxToVault));
+            if (LegalityOf(m) is (false, _))
+                opts.Add(("Why isn't it legal? (full report)", () => LegalityReport(m)));
+            if (_box >= 0)
+                opts.Add(("Remove from this save", () => RemoveFromSave(m)));
             opts.Add(("Cancel", () => { }));
             _overlay = new Overlay($"{m}", "", opts);
             return;
         }
-        if (_session == null || _current == null)
+        if (_session == null || _current == null || !_session.CanWrite(out var why))
         {
-            Ask($"{m}", "Open a save first (B, then pick one) to put this Pokémon into it.", ("OK", () => { }));
-            return;
-        }
-        if (!_session.CanWrite(out var why))
-        {
-            Ask($"{m}", why, ("OK", () => { }));
+            var vopts = new List<(string, Action)>();
+            if (LegalityOf(m) is (false, _))
+                vopts.Add(("Why isn't it legal? (full report)", () => LegalityReport(m)));
+            vopts.Add(("Remove from the vault", () => RemoveFromVault(m)));
+            vopts.Add(("Cancel", () => { }));
+            string note = _session == null || _current == null ? "Open a save first (B, then pick one) to put this Pokémon into it."
+                : _session.CanWrite(out var w2) ? "" : w2;
+            _overlay = new Overlay($"{m}", note, vopts);
             return;
         }
         var at = FirstFree();
@@ -281,8 +287,61 @@ internal sealed partial class HandheldApp
         }
         var body = $"Goes into {_session.View.Boxes[at.Value.Box].Name}, slot {at.Value.Slot + 1}. Nothing is written until you save (Start)."
                    + (check.Amber.Count > 0 ? "\n" + string.Join(" ", check.Amber) : "");
-        Ask($"Put {m} into {_current.Title}?", body, ("Put it in", () => Put(m, at.Value.Box, at.Value.Slot)),
-            ($"Put all of {_vault.Index.Boxes[_vaultBox].Name} in", PutVaultBox), ("Cancel", () => { }));
+        var put = new List<(string, Action)>
+        {
+            ("Put it in", () => Put(m, at.Value.Box, at.Value.Slot)),
+            ($"Put all of {_vault.Index.Boxes[_vaultBox].Name} in", PutVaultBox),
+        };
+        if (LegalityOf(m) is (false, _))
+            put.Add(("Why isn't it legal? (full report)", () => LegalityReport(m)));
+        put.Add(("Remove from the vault", () => RemoveFromVault(m)));
+        put.Add(("Cancel", () => { }));
+        Ask($"Put {m} into {_current.Title}?", body, put.ToArray());
+    }
+
+    private void LegalityReport(MonRecord m)
+    {
+        var problems = Legality.Problems(m);
+        string body = problems switch
+        {
+            null => "This one can't be checked (hacks and ports use their own moves, items and places).",
+            [] => "PKHeX finds nothing wrong with it.",
+            _ => string.Join("\n", problems.Select(p => "• " + p)),
+        };
+        Ask($"{m}: legality", body, ("OK", () => { }));
+    }
+
+    private void RemoveFromSave(MonRecord m)
+    {
+        int box = _box, slot = _cursor;
+        Ask($"Remove {m}?", $"Takes it out of {_session!.View.Boxes[box].Name}, slot {slot + 1}. Copy it to the vault first if you want to keep it. " +
+            "Nothing is written until you save (Start), and the save is backed up first.",
+            ("Remove it", () =>
+            {
+                try
+                {
+                    _session!.StageRemove(box, slot);
+                    _status = $"{m} removed. Press Start to save, or undo from the Start menu.";
+                }
+                catch (Exception e) { Ask("Couldn't remove it", e.Message, ("OK", () => { })); }
+            }),
+            ("Cancel", () => { }));
+    }
+
+    private void RemoveFromVault(MonRecord m)
+    {
+        int box = _vaultBox, slot = _cursor;
+        Ask($"Remove {m} from the vault?", "Its files move to the vault's released folder (nothing is deleted), so it can be put back by hand.",
+            ("Remove it", () =>
+            {
+                try
+                {
+                    _vault.Remove(box, slot);
+                    _status = $"{m} removed from the vault (kept in released/).";
+                }
+                catch (Exception e) { Ask("Couldn't remove it", e.Message, ("OK", () => { })); }
+            }),
+            ("Cancel", () => { }));
     }
 
     private (int Box, int Slot)? FirstFree()
@@ -518,7 +577,7 @@ internal sealed partial class HandheldApp
     private void BottomBar(SKCanvas c)
     {
         Fill(c, 0, H - 30, W, 30, Panel);
-        string hint = _picker != null ? "A choose   Up/Down move   Left/Right page   L/R letter   B back"
+        string hint = _picker is { } pk ? $"A choose   Up/Down move   Left/Right page   L/R {(pk.Current.Any(r => r.Header) ? "group" : "letter")}{(pk.Sorts != null ? "   Y sort" : "")}   B back"
             : _evs != null ? (_evs.Ivs ? "Left/Right ±1   L 0   R 31   Y all 31   A done" : "Left/Right ±4   L none   R 252   A done")
             : _editor != null ? "A choose   Left/Right change   Y clear move   Start done   B back"
             : _bag != null ? "Left/Right ±1   X/Y ±10   L/R pocket   Start save bag   B back"

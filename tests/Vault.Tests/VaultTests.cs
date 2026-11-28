@@ -37,6 +37,21 @@ public class VaultTests
     }
 
     [Fact]
+    public void RemoveMovesFilesToReleased()
+    {
+        var dir = TestSaves.TempDir();
+        var s = FireRedWith(dir, TestSaves.Mon(25, 135, [84]));
+        var v = VaultStore.Open(Path.Combine(dir, "vault"));
+        var (box, slot, uid) = v.Add(s.Boxes[0].Slots[0]!);
+        v.Remove(box, slot);
+        Assert.Null(VaultStore.Open(v.Root).Index.Boxes[box].Slots[slot]);
+        Assert.False(File.Exists(Path.Combine(v.Root, "mons", uid + ".json")));
+        Assert.True(File.Exists(Path.Combine(v.Root, "released", uid + ".json")));
+        Assert.True(File.Exists(Path.Combine(v.Root, "released", uid + ".pk3")));
+        Assert.Throws<InvalidOperationException>(() => v.Remove(box, slot));
+    }
+
+    [Fact]
     public void HackOnlyMonsKeepRawBytesButNoPk3()
     {
         var dir = TestSaves.TempDir();

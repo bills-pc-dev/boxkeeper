@@ -66,11 +66,42 @@ public class EditTests
         s.Commit(b);
         var save = SaveOpener.Open(path);
         var m = save.Boxes[0].Slots[3]!;
-        Assert.Equal((Species.Mewtwo, 70), ((Species)m.Species, m.Level));
+        Assert.Equal((Species.Mewtwo, 70, 70), ((Species)m.Species, m.Level, m.MetLevel));
         Assert.Equal((save.Trainer, save.Tid), (m.OtName, m.Tid));
         Assert.NotEmpty(m.Moves);
         Assert.True(m.ChecksumOk);
         Assert.Throws<InvalidOperationException>(() => s.StageNew((ushort)Species.Sylveon, 5, 0, 4));
+    }
+
+    [Fact]
+    public void NewPokemonIsLegalAndCaughtInTheChosenGame()
+    {
+        var (path, s, b) = Fr();
+        var c = s.StageNew((ushort)Species.Zigzagoon, 10, 0, 5, PKHeX.Core.GameVersion.E);
+        var pk = s.GetPk(0, 5)!;
+        Assert.True(new LegalityAnalysis(pk).Valid, string.Join(" ", Legality.AllProblems(new LegalityAnalysis(pk))));
+        Assert.True(pk.MetLevel > 0, $"met {pk.MetLevel} ver {pk.Version} lv {pk.CurrentLevel} egg {pk.WasEgg} loc {pk.MetLocation}");
+        Assert.Equal(PKHeX.Core.GameVersion.E, pk.Version);
+        Assert.True(c.Preview.Level >= 10);
+        Assert.Equal(PKHeX.Core.GameVersion.FR, s.LegalOrigins(1)[0].Version);
+        s.Commit(b);
+        Assert.Empty(Legality.Problems(SaveOpener.Open(path).Boxes[0].Slots[5]!)!);
+    }
+
+    [Fact]
+    public void RemovesABoxMonAndUndoPutsItBack()
+    {
+        var (path, s, b) = Fr(TestSaves.Mon(1, 135, [33]), TestSaves.Mon(4, 135, [33]));
+        Assert.Throws<InvalidOperationException>(() => s.StageRemove(SaveSession.Party, 0));
+        s.StageRemove(0, 1);
+        Assert.Null(s.View.Boxes[0].Slots[1]);
+        s.Undo();
+        Assert.NotNull(s.View.Boxes[0].Slots[1]);
+        s.StageRemove(0, 1);
+        s.Commit(b);
+        var save = SaveOpener.Open(path);
+        Assert.Null(save.Boxes[0].Slots[1]);
+        Assert.NotNull(save.Boxes[0].Slots[0]);
     }
 
     [Fact]

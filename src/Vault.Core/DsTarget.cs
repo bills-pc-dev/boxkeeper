@@ -28,6 +28,8 @@ public sealed class DsTarget(SaveFile sav) : SaveTarget
         return pk.Species == 0 ? null : pk;
     }
 
+    public override void Clear(int box, int slot) => sav.SetBoxSlotAtIndex(sav.BlankPKM, box, slot);
+
     public override void Set(int box, int slot, PKM pk)
     {
         if (box == Party)

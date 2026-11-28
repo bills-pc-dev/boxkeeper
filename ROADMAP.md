@@ -15,6 +15,8 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [x] Updates over Wi-Fi on the handheld
 - [x] Legality on every Pokémon, on the Mac and the handheld: a red ✕ in the boxes, Legal / Not legal and the reason (official games)
 - [x] Trade evolutions on the Mac and the handheld (Kadabra, Onix with a Metal Coat, Clamperl…), item used up as in the games
+- [x] Full legality report (every problem PKHeX finds), removing Pokémon from a save or the vault
+- [x] New Pokémon made legal from a real encounter, in the game you choose; picker by number, generation or name
 - [x] Saves… screen on the Mac (every copy of a save, which is newest) and vault sync with a handheld
 
 ## Next

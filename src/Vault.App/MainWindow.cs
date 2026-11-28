@@ -373,6 +373,38 @@ public sealed partial class MainWindow : Window
             LoadRom(path);
     }
 
+    private MonRecord? _confirmRemove;
+
+    private void RemoveSelected()
+    {
+        var m = _selected;
+        _confirmRemove = null;
+        if (m == null)
+            return;
+        try
+        {
+            if (_selectedInVault)
+            {
+                int slot = Array.IndexOf(_vault.Index.Boxes[_vaultBox].Slots, m.Uid);
+                if (slot < 0)
+                    throw new InvalidOperationException("Couldn't find it in this vault box.");
+                _vault.Remove(_vaultBox, slot);
+                _status = $"Removed {m.SpeciesName} from the vault (its files are in the released folder).";
+            }
+            else if (_session != null && SelectedIndex() is ({ } box, var at) && box > 0)
+            {
+                _session.StageRemove(box - 1, at);
+                _status = $"Removed {m.SpeciesName}. Click Save to write it, or Undo.";
+            }
+            _selected = null;
+        }
+        catch (Exception e)
+        {
+            _status = e.Message;
+        }
+        Refresh();
+    }
+
     private void CopyToVault()
     {
         if (_selected == null || _selectedInVault)
@@ -1011,11 +1043,11 @@ public sealed partial class MainWindow : Window
             m.HeldItem == 0 && m.NativeHeldItem != 0 ? Amber : null));
         Fact(1, 0, "Held item", item);
         Fact(1, 1, "Original trainer", T($"{m.OtName}  {m.Tid:00000}", 14, FontWeight.SemiBold, m.OtGender == "F" ? Female : Male));
-        Fact(2, 0, "Met", T(m.MetLevel > 0 ? $"Lv {m.MetLevel}" : "hatched / unknown", 14, FontWeight.SemiBold));
+        Fact(2, 0, "Met", T(m.MetLevel > 0 ? $"Lv {m.MetLevel}" : "hatched or traded (Lv 0)", 14, FontWeight.SemiBold));
         Fact(2, 1, "Friendship", T($"{m.Friendship}", 14, FontWeight.SemiBold));
         s.Children.Add(facts);
         if (LegalityOf(m) is (false, var why))
-            s.Children.Add(Wrap("Not legal: " + why, 13, Red));
+            s.Children.Add(Wrap("Not legal: " + (Legality.Problems(m) is { Count: > 0 } all ? string.Join("\n", all) : why), 13, Red));
 
         // Moves
         s.Children.Add(T("MOVES", 10, FontWeight.Bold, Dim));
@@ -1079,6 +1111,12 @@ public sealed partial class MainWindow : Window
         else if (_save != null)
             actions.Children.Add(Btn("◀  Put in save", AskPut, Accent));
         actions.Children.Add(Btn("Edit…", EditSelected, Cell));
+        if (!staged && (_selectedInVault || SelectedIndex() is ({ } bx, _) && bx > 0))
+            actions.Children.Add(_confirmRemove == m
+                ? Btn("Click again to remove", RemoveSelected, Red)
+                : Btn("Remove…", () => { _confirmRemove = m; _status = _selectedInVault
+                    ? "Remove from the vault? Its files move to the vault's released folder, nothing is deleted. Click again to confirm."
+                    : "Remove from the save? Nothing is written until you click Save (the save is backed up first). Click again to confirm."; Refresh(); }, Cell));
         s.Children.Add(actions);
 
         return Card(new ScrollViewer { Content = s }, pad: 20);

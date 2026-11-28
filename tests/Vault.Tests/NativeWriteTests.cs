@@ -198,7 +198,7 @@ public class HackSessionTests
         session.Commit(new BackupStore(Path.Combine(Path.GetDirectoryName(path)!, "vault")));
         var back = table != null ? SaveOpener.Open(path, GameId.Cfru, table) : SaveOpener.Open(path);
         var got = back.Boxes[b].Slots[s]!;
-        Assert.Equal((species, 30, false), (got.Species, got.Level, got.IsEgg));
+        Assert.Equal((species, 30, false, 30), (got.Species, got.Level, got.IsEgg, got.MetLevel));
         Assert.NotEmpty(got.Moves);
         Assert.DoesNotContain(got.Moves, m => m.Name.Length == 0 || m.Name.StartsWith("move "));
         Assert.Empty(got.Warnings);

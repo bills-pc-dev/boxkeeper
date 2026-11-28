@@ -24,6 +24,9 @@ public abstract class SaveTarget
 
     public abstract PKM? Get(int box, int slot);
     public abstract void Set(int box, int slot, PKM pk);
+
+    /// <summary>Empties a box slot (removing a Pokémon from the save).</summary>
+    public abstract void Clear(int box, int slot);
     /// <summary>The bytes <paramref name="pk"/> would be stored as at box/slot.</summary>
     public abstract byte[] Native(PKM pk, int box, int slot);
 
@@ -133,6 +136,8 @@ public sealed class RetailTarget(SAV3 sav, CartSave? cart) : SaveTarget
             sav.SetBoxSlotAtIndex(pk, box, slot);
     }
 
+    public override void Clear(int box, int slot) => sav.SetBoxSlotAtIndex(sav.BlankPKM, box, slot);
+
     public override byte[] Native(PKM pk, int box, int slot) => box == Party ? PkhexSaveReader.Party(pk) : PkhexSaveReader.Stored(pk);
 
     public override MonRecord Read(byte[] native, int box) => Gen3Mon.Read(native, Game, Table);
@@ -170,6 +175,8 @@ public sealed class ExpansionTarget(SAV3 sav, CartSave? cart) : SaveTarget
     }
 
     public override void Set(int box, int slot, PKM pk) => Native(pk, box, slot).CopyTo(Slot(box, slot));
+
+    public override void Clear(int box, int slot) => Slot(box, slot).Clear();
 
     public override MonRecord Read(byte[] native, int box) => Gen3Mon.Read(native, Game, Table, expansion: true);
 
@@ -261,6 +268,8 @@ public sealed class Hns3dsTarget : SectorTarget
     }
 
     public override void Set(int box, int slot, PKM pk) => Native(pk, box, slot).CopyTo(Slot(box, slot));
+
+    public override void Clear(int box, int slot) => Slot(box, slot).Clear();
 
     public override MonRecord Read(byte[] native, int box) => Gen3Mon.Read(native, GameId.HnS3ds, Table);
 
@@ -408,6 +417,8 @@ public sealed class CfruTarget : SectorTarget
     }
 
     public override void Set(int box, int slot, PKM pk) => Native(pk, box, slot).CopyTo(Slot(box, slot));
+
+    public override void Clear(int box, int slot) => Slot(box, slot).Clear();
 
     /// <summary>Odyssey keeps the tail of sector 13 at this RAM address (CFRU proper puts its "parasite" block elsewhere).</summary>
     private const uint OdysseySector13Tail = 0x0203C424;

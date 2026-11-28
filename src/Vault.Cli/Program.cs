@@ -74,6 +74,24 @@ try
             Console.WriteLine($"Put {mon} into box {box + 1} slot {slot + 1}. Backup: {backup}");
             break;
         }
+        case "livingdex" when pos.Count == 2:
+        {
+            // livingdex SAVE [--shiny] [--level N] [--all]   one of every species the save can hold, into empty box slots
+            var session = SaveSession.Open(pos[1], Opt("game"),
+                Opt("table") is { } t2 ? PortTable.Load(t2) : Opt("rom") is { } rom2 ? RomTable.FromRom(rom2) : null);
+            var plan = LivingDex.Plan(session, new LivingDexOptions
+            {
+                Shiny = opts.ContainsKey("shiny"),
+                OnlyMissing = !opts.ContainsKey("all"),
+                Level = Opt("level") != null ? LivingDexLevel.Fixed : LivingDexLevel.Lowest,
+                FixedLevel = int.TryParse(Opt("level"), out var lv) ? lv : 50,
+            });
+            Console.WriteLine(plan.Summary());
+            int n = session.StageLivingDex(plan);
+            session.Commit(OpenVault().Backups);
+            Console.WriteLine($"Put {n} Pokémon into {pos[1]} (backed up first).");
+            break;
+        }
         case "backup" when pos.Count == 2:
         {
             var save = OpenSave(pos[1]);

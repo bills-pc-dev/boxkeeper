@@ -114,6 +114,29 @@ public sealed class VaultStore
         return (box, slot, copy.Uid);
     }
 
+    /// <summary>
+    /// Takes a mon out of the vault. Its files move to released/ (not deleted), and the index is backed up first,
+    /// so a mistake can be put right by hand.
+    /// </summary>
+    public MonRecord Remove(int box, int slot)
+    {
+        var uid = Index.Boxes[box].Slots[slot] ?? throw new InvalidOperationException("That vault slot is empty.");
+        var mon = Get(uid);
+        Snapshot();
+        var released = Path.Combine(Root, "released");
+        Directory.CreateDirectory(released);
+        foreach (var ext in new[] { ".json", ".pk3" })
+        {
+            var from = Path.Combine(MonDir, uid + ext);
+            if (File.Exists(from))
+                File.Move(from, Path.Combine(released, uid + ext), overwrite: true);
+        }
+        Index.Boxes[box].Slots[slot] = null;
+        SaveIndex();
+        Log($"remove {uid} {mon.SpeciesName} Lv{mon.Level} from box {box + 1} slot {slot + 1} (files kept in released/)");
+        return mon;
+    }
+
     private (int, int) FirstFree()
     {
         for (int b = 0; b < Index.Boxes.Count; b++)

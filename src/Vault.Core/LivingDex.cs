@@ -58,7 +58,7 @@ public sealed class LivingDexPlan
 
 public static class LivingDex
 {
-    private static readonly GameVersion[] Gen3Versions = [GameVersion.FR, GameVersion.LG, GameVersion.E, GameVersion.R, GameVersion.S, GameVersion.CXD];
+    internal static readonly GameVersion[] Gen3Versions = [GameVersion.FR, GameVersion.LG, GameVersion.E, GameVersion.R, GameVersion.S, GameVersion.CXD];
 
     /// <summary>
     /// Plans a living dex for <paramref name="session"/>: one of every species it can hold that it doesn't have yet,
@@ -97,16 +97,27 @@ public static class LivingDex
     private static string Name(ushort sp) => Names.SpeciesName(sp);
 
     /// <summary>The lowest-level legal one from any Gen 3 encounter (the save's own game first).</summary>
-    internal static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o)
+    internal static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o, GameVersion? from = null)
+    {
+        if (from is { } only && only != GameVersion.Any)
+        {
+            var there = Legal(sp, t, o, GameVersion.Any, [only]);
+            if (there.Pk3 != null)
+                return there;
+        }
+        return Legal(sp, t, o, GameVersion.Any, null);
+    }
+
+    private static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o, GameVersion _, GameVersion[]? only)
     {
         var tr = new SimpleTrainerInfo(t.Version is GameVersion.Any or 0 ? GameVersion.FR : t.Version)
         {
             OT = t.Ot, TID16 = t.Tid, SID16 = t.Sid, Gender = t.Gender,
             Language = t.Language is > 0 and <= 7 ? t.Language : (int)LanguageID.English,
         };
-        var versions = Gen3Versions.OrderBy(v => v == tr.Version ? 0 : 1).ToArray();
+        var versions = only ?? Gen3Versions.OrderBy(v => v == tr.Version ? 0 : 1).ToArray();
         var blank = new PK3 { Species = sp };
-        PK3? best = null;
+        PK3? best = null, bestEgg = null;
         int target = o.Level == LivingDexLevel.Fixed ? Math.Clamp(o.FixedLevel, 1, 100) : 1;
         string reason = "no legal encounter";
         foreach (var shiny in o.Shiny ? new[] { true, false } : [false])
@@ -118,14 +129,20 @@ public static class LivingDex
                 // Some species only work for some PIDs (Wurmple's line) or need a contest stat (Milotic): try a few.
                 for (int attempt = 0; attempt < (PidPicky(sp) ? 24 : 2); attempt++)
                 {
-                    PK3? pk = Make(conv, tr, sp, shiny, target, best?.CurrentLevel ?? 101);
+                    // Hatched ones have met level 0, which reads like a mistake: only use an egg when nothing else works.
+                    bool egg = enc.IsEgg;
+                    var cur = egg ? bestEgg : best;
+                    PK3? pk = Make(conv, tr, sp, shiny, target, cur?.CurrentLevel ?? 101);
                     if (pk == null)
                         continue;
-                    if (best == null || pk.CurrentLevel < best.CurrentLevel)
-                        best = pk;
+                    if (cur == null || pk.CurrentLevel < cur.CurrentLevel)
+                    {
+                        if (egg) bestEgg = pk; else best = pk;
+                    }
                     break;
                 }
             }
+            best ??= bestEgg;
             if (best != null)
                 break;
             reason = shiny ? reason : "PKHeX couldn't make a legal one";

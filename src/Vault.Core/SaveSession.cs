@@ -49,7 +49,7 @@ public sealed class SaveSession
     public PKM? GetPk(int box, int slot)
     {
         if (_changes.LastOrDefault(c => c.Box == box && c.Slot == slot) is { } staged)
-            return staged.Pk.Clone();
+            return staged.Kind == "remove" ? null : staged.Pk.Clone();
         return Target.Get(box, slot);
     }
 
@@ -118,11 +118,26 @@ public sealed class SaveSession
         return change;
     }
 
+    /// <summary>Stages taking a Pokémon out of a box (the slot becomes empty). Nothing is written until Commit.</summary>
+    public Change StageRemove(int box, int slot)
+    {
+        if (!CanWrite(out var why))
+            throw new InvalidOperationException(why);
+        if (box == Party)
+            throw new InvalidOperationException("Party Pokémon can't be removed here (the game needs at least one, and the party has no gaps). Put it in a box in the game first.");
+        var pk = GetPk(box, slot) ?? throw new InvalidOperationException("There's no Pokémon there.");
+        var previous = Get(box, slot)!;
+        var change = new Change("remove", previous, box, slot, previous, previous, pk.Clone());
+        _changes.Add(change);
+        Set(box, slot, (MonRecord?)null);
+        return change;
+    }
+
     /// <summary>
     /// Makes a new Pokémon as if this save's trainer caught it now (the injector): their OT and ID,
     /// a Poké Ball, the moves it knows at that level, random nature and IVs. Staged into box/slot.
     /// </summary>
-    public Change StageNew(ushort species, int level, int box, int slot)
+    public Change StageNew(ushort species, int level, int box, int slot, GameVersion? from = null)
     {
         if (!CanWrite(out var why))
             throw new InvalidOperationException(why);
@@ -130,7 +145,7 @@ public sealed class SaveSession
             throw new InvalidOperationException($"{Names.SpeciesName(species)} isn't in this game.");
         if (box < 0 || box >= View.Boxes.Count || View.Boxes[box].Slots[slot] != null)
             throw new InvalidOperationException($"Box {box + 1} slot {slot + 1} isn't free.");
-        var pk = MakeNew(species, level);
+        var pk = MakeLegal(species, level, from) ?? MakeNew(species, level);
         var preview = Target.Preview(pk, box, slot);
         var change = new Change("new", preview, box, slot, preview, null, pk.Clone());
         _changes.Add(change);
@@ -144,6 +159,30 @@ public sealed class SaveSession
         level = Math.Clamp(level, 1, 100);
         return species <= 386 ? NewPk3(Target.Trainer, species, level)
             : SaveWriter.ToPk3(NewRecord(Target.Trainer, species, level, Target.Map), Target.Trainer, Target.Map);
+    }
+
+    /// <summary>
+    /// Retail Gen 3 saves: a Pokémon PKHeX passes as legal, from a real encounter (in <paramref name="from"/> when it
+    /// has one, else any Gen 3 game) caught by this save's trainer, at <paramref name="level"/> or the lowest level
+    /// above it that's legal. Null for hacks and species past #386, or when no legal one can be made.
+    /// </summary>
+    public PK3? MakeLegal(ushort species, int level, GameVersion? from = null)
+    {
+        if (!IsRetailMap || species is 0 or > 386)
+            return null;
+        var e = LivingDex.Legal(species, Target.Trainer, new LivingDexOptions { Level = LivingDexLevel.Fixed, FixedLevel = Math.Clamp(level, 1, 100) }, from);
+        return e.Pk3;
+    }
+
+    /// <summary>The games New Pokémon can say it was caught in (this save's game first). Empty when legality can't be checked.</summary>
+    public IReadOnlyList<(string Name, GameVersion Version)> LegalOrigins(ushort species)
+    {
+        if (!IsRetailMap || species is 0 or > 386)
+            return [];
+        var own = Target.Trainer.Version;
+        return LivingDex.Gen3Versions.OrderBy(v => v == own ? 0 : 1)
+            .Select(v => (v switch { GameVersion.FR => "FireRed", GameVersion.LG => "LeafGreen", GameVersion.R => "Ruby", GameVersion.S => "Sapphire", GameVersion.E => "Emerald", _ => "Colosseum / XD" }, v))
+            .ToList();
     }
 
     /// <summary>This save's trainer (OT, IDs, game), as new Pokémon get it.</summary>
@@ -390,7 +429,10 @@ public sealed class SaveSession
 
         var target = NewTarget();
         foreach (var c in _changes)
-            target.Set(c.Box, c.Slot, c.Pk.Clone());
+            if (c.Kind == "remove")
+                target.Clear(c.Box, c.Slot);
+            else
+                target.Set(c.Box, c.Slot, c.Pk.Clone());
         var bytes = target.Build();
 
         var backup = backups.Backup(Path, View.Game);
@@ -398,8 +440,9 @@ public sealed class SaveSession
 
         var again = SaveOpener.Open(Path, _game, _table);
         var last = _changes.GroupBy(c => (c.Box, c.Slot)).Select(g => g.Last());
-        bool ok = again.ChecksumsOk && last.All(c =>
-            (c.Box == Party ? again.Party.ElementAtOrDefault(c.Slot) : again.Boxes.ElementAtOrDefault(c.Box)?.Slots.ElementAtOrDefault(c.Slot)) is { } got
+        bool ok = again.ChecksumsOk && last.All(c => c.Kind == "remove"
+            ? again.Boxes.ElementAtOrDefault(c.Box)?.Slots.ElementAtOrDefault(c.Slot) == null
+            : (c.Box == Party ? again.Party.ElementAtOrDefault(c.Slot) : again.Boxes.ElementAtOrDefault(c.Box)?.Slots.ElementAtOrDefault(c.Slot)) is { } got
             && got.Pid == c.Preview.Pid && got.Species == c.Preview.Species && got.Level == c.Preview.Level
             && got.Ivs.SequenceEqual(c.Preview.Ivs) && got.Moves.Select(x => x.Move).SequenceEqual(c.Preview.Moves.Select(x => x.Move)));
         if (!ok)
