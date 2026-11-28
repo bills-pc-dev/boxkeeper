@@ -29,6 +29,5 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [ ] One-step save sync between a handheld, a 3DS and an Analogue Pocket card
 - [ ] Party editing on more ROM hacks
 - [ ] More hacks checked by hand (please open an issue with the hack's name and version)
-- [ ] Ready-made builds for Intel Macs, Windows and Linux desktops
 - [ ] Tested on other handheld firmwares (ROCKNIX, muOS, ArkOS)
 - [ ] Putting Pokémon into Gen 6 and newer saves
