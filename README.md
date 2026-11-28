@@ -33,7 +33,7 @@ Get the latest from **[Releases](../../releases/latest)**:
 | File | For |
 |---|---|
 | `Boxkeeper-mac.zip` | Apple Silicon Macs, macOS 12 or newer |
-| `Boxkeeper-knulli.zip` | arm64 handhelds running Knulli (Anbernic RG34XX, RG35XX, RG40XX…) |
+| `Boxkeeper-knulli.zip` | 64-bit handhelds running Knulli (see [Which handhelds work](#which-handhelds-work)) |
 
 ## How to use it
 
@@ -85,9 +85,24 @@ Other hacks on the same engines usually work; if one doesn't, please open an iss
 
 * **Mac**: Apple Silicon, macOS 12 Monterey or newer. The app isn't notarised, so after unzipping run once:
   `xattr -cr "/Applications/Boxkeeper.app"`. Intel Macs, Windows and Linux desktops: build from source (below).
-* **Handheld**: an arm64 device running [Knulli](https://knulli.org) with Wi-Fi for updates (optional). Other
-  firmwares that run PortMaster ports (ROCKNIX, muOS, ArkOS) may work but are untested.
+* **Handheld**: a 64-bit (arm64) Linux handheld running [Knulli](https://knulli.org). Wi-Fi is only needed for
+  updates. See [Which handhelds work](#which-handhelds-work).
 * **Your own files**: the save, and for a ROM hack, the hack's ROM (read only, to learn its Pokémon, moves and items).
+
+## Which handhelds work
+
+Boxkeeper is built for 64-bit ARM Linux (`linux-arm64`), draws its own screen with SDL2 and reads buttons through
+PortMaster's controller map. Whether a handheld works mostly comes down to its chip and its firmware, not its brand.
+
+| Status | Handhelds | Firmware |
+| --- | --- | --- |
+| **Tested** | Anbernic RG34XX-SP | Knulli |
+| **Should work, untested** | Other Anbernic H700 handhelds (RG35XX Plus / H / SP / 2024, RG40XX H / V, RG CubeXX, RG34XX, RG28XX) and other 64-bit Knulli devices | Knulli |
+| **Might work, untested** | The same handhelds on other firmwares that run PortMaster ports | ROCKNIX, muOS, ArkOS |
+| **Won't work** | 32-bit-only handhelds (for example the original 2023 RG35XX on its stock firmware), Android handhelds, Windows handhelds | |
+
+If you try it on something new, please open an issue with the handheld, its firmware and version, and whether the
+buttons, the screen size and saving worked. Confirmed devices move into the **Tested** row.
 
 ## Limitations and restrictions
 
