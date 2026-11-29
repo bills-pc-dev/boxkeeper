@@ -156,6 +156,32 @@ public sealed class VaultStore
         return mon;
     }
 
+    /// <summary>
+    /// Sorts the vault's Pokémon (one box, or all of them across every box), packing them from the first slot.
+    /// Only the order changes: the layout is backed up first and no Pokémon file is touched.
+    /// </summary>
+    public void Sort(VaultSort by, int? box = null)
+    {
+        var boxes = box is { } b ? new[] { b } : Enumerable.Range(0, Index.Boxes.Count).ToArray();
+        var mons = boxes.SelectMany(i => Index.Boxes[i].Slots).OfType<string>().Select(uid => (Uid: uid, Mon: Get(uid))).ToList();
+        IOrderedEnumerable<(string Uid, MonRecord Mon)> sorted = by switch
+        {
+            VaultSort.Name => mons.OrderBy(m => m.Mon.SpeciesName, StringComparer.OrdinalIgnoreCase),
+            VaultSort.Level => mons.OrderByDescending(m => m.Mon.Level),
+            VaultSort.Game => mons.OrderBy(m => m.Mon.Origin, StringComparer.OrdinalIgnoreCase),
+            _ => mons.OrderBy(m => m.Mon.Species == 0 ? int.MaxValue : m.Mon.Species),
+        };
+        var order = sorted.ThenBy(m => m.Mon.Species).ThenByDescending(m => m.Mon.Level).ThenBy(m => m.Uid, StringComparer.Ordinal)
+            .Select(m => m.Uid).ToList();
+        Snapshot();
+        int at = 0;
+        foreach (var i in boxes)
+            for (int s = 0; s < Index.Boxes[i].Slots.Length; s++)
+                Index.Boxes[i].Slots[s] = at < order.Count ? order[at++] : null;
+        SaveIndex();
+        Log($"sort {(box is { } one ? $"box {one + 1}" : "all boxes")} by {by.ToString().ToLowerInvariant()} ({order.Count} Pokémon)");
+    }
+
     private (int, int) FirstFree()
     {
         for (int b = 0; b < Index.Boxes.Count; b++)
@@ -206,6 +232,8 @@ public sealed class VaultStore
     private void Log(string line) =>
         File.AppendAllText(Path.Combine(Root, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
 }
+
+public enum VaultSort { Number, Name, Level, Game }
 
 public sealed class VaultIndex
 {

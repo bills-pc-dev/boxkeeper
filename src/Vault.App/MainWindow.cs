@@ -825,6 +825,23 @@ public sealed partial class MainWindow : Window
         var mons = vb.Slots.Select(uid => uid == null ? null : _vault.Get(uid)).ToArray();
         stack.Children.Add(BoxCard(vb.Name, mons.Count(m => m != null), _vaultBox, boxes.Count, mons, true,
             d => { _vaultBox = (_vaultBox + d + boxes.Count) % boxes.Count; Refresh(); }, VaultAccent));
+        var sort = new ComboBox { ItemsSource = new[] { "Sort the vault by…", "Pokédex number", "Name", "Level (highest first)", "Game it came from" }, SelectedIndex = 0 };
+        sort.SelectionChanged += (_, _) =>
+        {
+            if (sort.SelectedIndex <= 0)
+                return;
+            var by = (VaultSort)(sort.SelectedIndex - 1);
+            try
+            {
+                _vault.Sort(by);
+                _vaultBox = 0;
+                _status = $"Sorted the whole vault by {sort.SelectedItem?.ToString()?.ToLowerInvariant()}. The old order is backed up in backups/vault.";
+            }
+            catch (Exception e) { _status = e.Message; }
+            Refresh();
+        };
+        if (total > 1)
+            stack.Children.Add(sort);
         stack.Children.Add(Wrap($"Kept in {_vault.Root}. Every change is backed up first.", 11));
         return stack;
     }

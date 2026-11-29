@@ -129,6 +129,9 @@ Controls: **D-pad** move · **A** choose · **B** back · **X** save ⇄ vault �
 (Save, Bag, New Pokémon, Event Pokémon, Undo) · **Select + Start** quit. On the home screen, **Y** lists every
 save file found by its file name and folder, so you can open a particular one (useful with two saves of one game).
 
+**X** on the home screen opens the vault on its own, and **Y** in the vault sorts it (one box or every box) by
+Pokédex number, name, level or the game each Pokémon came from; the old order is backed up first.
+
 **A** on a Pokémon also offers **Why isn't it legal?** (every problem PKHeX finds, in full) and **Remove** (from a save:
 written when you save, backed up first; from the vault: its files move to the vault's `released` folder). In
 **New Pokémon** the list is by National Dex number in generation groups (**L/R** jump a generation, **Y** sorts by

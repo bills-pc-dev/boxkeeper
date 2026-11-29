@@ -225,6 +225,7 @@ internal sealed partial class HandheldApp
                 _inVault = _session != null && !_inVault;
                 break;
             case Btn.A: Options(); break;
+            case Btn.Y when _inVault: SortVault(); break;
             case Btn.Start when _inVault: AskSave(); break;
             case Btn.Start: Menu(); break;
             case Btn.B or Btn.Select: Leave(); break;
@@ -320,6 +321,30 @@ internal sealed partial class HandheldApp
         put.Add(("Remove from the vault", () => RemoveFromVault(m)));
         put.Add(("Cancel", () => { }));
         Ask($"Put {m} into {_current.Title}?", body, put.ToArray());
+    }
+
+    private void SortVault()
+    {
+        var name = _vault.Index.Boxes[_vaultBox].Name;
+        void Pick(int? box)
+        {
+            var opts = new List<(string, Action)>();
+            foreach (var (label, by) in new[] { ("Pokédex number", VaultSort.Number), ("Name", VaultSort.Name), ("Level (highest first)", VaultSort.Level), ("Game it came from", VaultSort.Game) })
+                opts.Add((label, () =>
+                {
+                    try
+                    {
+                        _vault.Sort(by, box);
+                        _cursor = 0;
+                        _status = $"Sorted {(box == null ? "the whole vault" : name)} by {label.ToLowerInvariant()}. The old order is backed up.";
+                    }
+                    catch (Exception e) { Ask("Couldn't sort", e.Message, ("OK", () => { })); }
+                }));
+            opts.Add(("Cancel", () => { }));
+            Ask(box == null ? "Sort the whole vault by…" : $"Sort {name} by…",
+                box == null ? "Pokémon fill the boxes in order from the first slot of the first box; empty slots end up at the end." : "", opts.ToArray());
+        }
+        Ask("Sort the vault", "", ($"Just {name}", () => Pick(_vaultBox)), ("The whole vault (every box)", () => Pick(null)), ("Cancel", () => { }));
     }
 
     private void LegalityReport(MonRecord m)
@@ -605,7 +630,7 @@ internal sealed partial class HandheldApp
             : _editor != null ? "A choose   Left/Right change   Y clear move   Start done   B back"
             : _bag != null ? "Left/Right ±1   X/Y ±10   L/R pocket   Start save bag   B back"
             : _session == null && !_inVault ? "A open   Y all save files   X vault   Start settings   B quit"
-            : _inVault ? "A put into save   X back to save   L/R box   B back"
+            : _inVault ? $"A {(_session != null ? "put into save" : "choose")}   Y sort{(_session != null ? "   X back to save" : "")}   L/R box   B back"
             : "A edit / copy   X vault   L/R box   Start menu   B back";
         if (_session is { Dirty: true } s)
             hint = $"{s.Changes.Count} unsaved · " + hint;

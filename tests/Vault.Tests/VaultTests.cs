@@ -55,6 +55,24 @@ public class VaultTests
     }
 
     [Fact]
+    public void SortPacksTheVaultInDexOrder()
+    {
+        var dir = TestSaves.TempDir();
+        var s = FireRedWith(dir, TestSaves.Mon(25, 135, [84], pid: 1), TestSaves.Mon(1, 135, [33], pid: 2), TestSaves.Mon(4, 135, [33], pid: 3));
+        var v = VaultStore.Open(Path.Combine(dir, "vault"));
+        foreach (var m in s.Boxes[0].Slots.OfType<MonRecord>())
+            v.Add(m);
+        v.Index.Boxes[1].Slots[5] = v.Index.Boxes[0].Slots[0];
+        v.Index.Boxes[0].Slots[0] = null;
+        v.Sort(VaultSort.Number);
+        var names = VaultStore.Open(v.Root).Index.Boxes[0].Slots.Take(3).Select(u => v.Get(u!).SpeciesName).ToArray();
+        Assert.Equal(["Bulbasaur", "Charmander", "Pikachu"], names);
+        Assert.Null(v.Index.Boxes[1].Slots[5]);
+        v.Sort(VaultSort.Name, 0);
+        Assert.Equal("Bulbasaur", v.Get(v.Index.Boxes[0].Slots[0]!).SpeciesName);
+    }
+
+    [Fact]
     public void RemoveMovesFilesToReleased()
     {
         var dir = TestSaves.TempDir();
