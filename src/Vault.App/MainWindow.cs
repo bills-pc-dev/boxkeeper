@@ -874,6 +874,7 @@ public sealed partial class MainWindow : Window
         if (total > 1)
             stack.Children.Add(sort);
         stack.Children.Add(Wrap($"Kept in {_vault.Root}. Every change is backed up first.", 11));
+        stack.Children.Add(Btn("Vault folder… (share it through iCloud or Dropbox)", ShowVaultFolder, Cell));
         return stack;
     }
 

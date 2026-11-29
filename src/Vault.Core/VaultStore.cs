@@ -42,8 +42,51 @@ public sealed class VaultStore
     public static string DefaultRoot =>
         (Environment.GetEnvironmentVariable("BOXKEEPER") ?? Environment.GetEnvironmentVariable("POKEVAULT")) is { Length: > 0 } env
             ? env
-            : Renamed(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PokemonVault"),
+            : ChosenRoot() ?? LocalRoot;
+
+    /// <summary>Where the vault lives when no other folder was chosen: ~/Boxkeeper on this computer.</summary>
+    public static string LocalRoot =>
+        Renamed(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PokemonVault"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Boxkeeper"));
+
+    /// <summary>The small file (outside any vault) that remembers a vault folder picked on this computer.</summary>
+    public static string LocationFile =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Boxkeeper", "vault-folder.txt");
+
+    /// <summary>The vault folder picked on this computer (e.g. one in iCloud Drive), or null for the local one.</summary>
+    public static string? ChosenRoot()
+    {
+        try
+        {
+            return File.Exists(LocationFile) && File.ReadAllText(LocationFile).Trim() is { Length: > 0 } p ? p : null;
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Remembers <paramref name="root"/> as this computer's vault folder (null = back to the local one).</summary>
+    public static void ChooseRoot(string? root)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(LocationFile)!);
+        if (root == null)
+            File.Delete(LocationFile);
+        else
+            File.WriteAllText(LocationFile, root);
+    }
+
+    /// <summary>
+    /// Moves to another vault folder: every Pokémon this vault has that the other lacks is copied in (and the other way
+    /// round, via <see cref="VaultSync.Merge"/>), so nothing is lost whichever way round you switch. The old folder is kept.
+    /// </summary>
+    public static VaultSyncResult MoveTo(VaultStore from, string root)
+    {
+        var to = Open(root);
+        foreach (var f in new[] { "games.json" })
+            if (File.Exists(Path.Combine(from.Root, f)) && !File.Exists(Path.Combine(root, f)))
+                File.Copy(Path.Combine(from.Root, f), Path.Combine(root, f));
+        var r = VaultSync.Merge(from, to);
+        ChooseRoot(Path.GetFullPath(root) == Path.GetFullPath(LocalRoot) ? null : root);
+        return r;
+    }
 
     /// <summary>
     /// Before 0.16 the vault folder was called PokemonVault: moves it to its new name once (same disk, so nothing is

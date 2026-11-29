@@ -21,6 +21,7 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 
 ## Next
 
+- [x] Vault sorting, Mac and handheld vaults syncing by themselves, vault in a cloud folder (iCloud, Dropbox)
 - [ ] DS games: living dex helper and event Pokémon
 - [ ] DS games: TM lists in the move picker
 - [ ] Typing nicknames on the handheld

@@ -155,7 +155,7 @@ showing fewer rows at a time, **Layout** switches between the box grid and a lis
 3. **Edit…** changes level, nature, shiny, friendship, held item, moves, IVs and EVs. **Bag…** edits items.
 4. **Save** writes the changes, after a backup. **Backups…** restores any earlier copy.
 5. **Saves…** shows every copy of a game's save (this Mac, a 3DS, an Analogue Pocket or EverDrive card, an
-   Anbernic) and which is newest. The Mac and handheld vaults **sync by themselves** whenever the handheld's share is mounted on the Mac (over Wi-Fi in Finder) and Boxkeeper isn't open on the handheld: Pokémon added on either side are copied across, and ones removed on either side are removed on the other. **Anbernic…** does the same by hand.
+   Anbernic) and which is newest. The Mac and handheld vaults **sync by themselves** whenever the handheld's share is mounted on the Mac (over Wi-Fi in Finder) and Boxkeeper isn't open on the handheld: Pokémon added on either side are copied across, and ones removed on either side are removed on the other. **Anbernic…** does the same by hand. **Vault folder…** (under the vault) moves the Mac's vault into iCloud Drive, Dropbox or any folder, so every Mac using that folder shares one vault; the handheld still syncs through the Mac.
 
 <p align="center"><img src="docs/mac-edit.png" alt="Editor" width="49%"> <img src="docs/mac-bag.png" alt="Bag editor" width="49%"></p>
 

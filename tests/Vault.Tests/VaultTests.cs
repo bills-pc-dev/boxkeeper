@@ -157,6 +157,33 @@ public class VaultSyncTests
     }
 
     [Fact]
+    public void MovingToACloudFolderKeepsEveryPokemonAndIsRemembered()
+    {
+        var dir = TestSaves.TempDir();
+        Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(dir, "config"));
+        try
+        {
+            var path = Path.Combine(dir, "fr.sav");
+            File.WriteAllBytes(path, TestSaves.FireRed([], [TestSaves.Mon(25, 135, [84], pid: 1), TestSaves.Mon(1, 135, [33], pid: 2)]));
+            var save = SaveOpener.Open(path);
+            var local = VaultStore.Open(Path.Combine(dir, "local"));
+            local.Add(save.Boxes[0].Slots[0]!);
+            var cloud = VaultStore.Open(Path.Combine(dir, "cloud", "Boxkeeper"));
+            cloud.Add(save.Boxes[0].Slots[1]!);
+            var r = VaultStore.MoveTo(local, cloud.Root);
+            Assert.Equal((1, 1), (r.ToHere, r.ToThere));
+            Assert.Equal(cloud.Root, VaultStore.ChosenRoot());
+            Assert.Equal(2, VaultStore.Open(cloud.Root).Occupied().Count());
+            VaultStore.ChooseRoot(null);
+            Assert.Null(VaultStore.ChosenRoot());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", null);
+        }
+    }
+
+    [Fact]
     public void AnbernicShareIsFoundWithItsSaves()
     {
         var vols = TestSaves.TempDir();
