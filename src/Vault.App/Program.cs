@@ -6,7 +6,7 @@ using Vault.Core;
 namespace Vault.App;
 
 /// <summary>
-/// PokemonVault [SAVE] [--rom HACK.gba] [--vault DIR] [--select BOX,SLOT]
+/// Boxkeeper [SAVE] [--rom HACK.gba] [--vault DIR] [--select BOX,SLOT]
 ///   --screenshot OUT.png [--size WxH]   render headless and exit (for previews and checks)
 /// </summary>
 public static class Program

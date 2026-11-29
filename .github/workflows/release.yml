@@ -19,6 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -30,13 +32,16 @@ jobs:
         run: dotnet test tests/Vault.Tests
       - name: Build Mac app
         run: |
-          tools/make_mac_app.sh osx-arm64 out/mac
+          APP_VERSION="${TAG#v}" tools/make_mac_app.sh osx-arm64 out/mac
           mv out/mac/Boxkeeper-osx-arm64-*.zip out/Boxkeeper-mac.zip
       - name: Build Anbernic (Knulli)
         run: |
-          tools/make_knulli_port.sh out/knulli
-          (cd out/knulli && zip -qry ../Boxkeeper-knulli.zip .)
-          # Installs from before the rename look for the old name when they check for updates.
+          APP_VERSION="${TAG#v}" tools/make_knulli_port.sh out/knulli
+          (cd out/knulli && zip -qry ../Boxkeeper-handheld.zip .)
+          # Builds before 0.16 check for these names and expect the old PokemonVault folder inside; the launcher in
+          # this build renames that folder to Boxkeeper the next time it starts.
+          APP_VERSION="${TAG#v}" tools/make_knulli_port.sh out/legacy --legacy
+          (cd out/legacy && zip -qry ../Boxkeeper-knulli.zip .)
           cp out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip
       - name: Publish release
         env:
@@ -47,11 +52,11 @@ jobs:
           Build $(git rev-parse --short HEAD).
 
           - **Boxkeeper-mac.zip**: Apple Silicon Mac. Unzip, then once in Terminal: \`xattr -cr "Boxkeeper.app"\` (it isn't notarised).
-          - **Boxkeeper-knulli.zip**: handhelds running Knulli (Anbernic and others). Close Boxkeeper, then unzip into \`roms/ports/\` on the SD card. Already installed? Start > Settings > Check for updates.
-          - Pokemon-Vault-knulli.zip is the same build under its old name, for installs from before the rename.
+          - **Boxkeeper-handheld.zip**: handhelds running Knulli (Anbernic and others). Close Boxkeeper, then unzip into \`roms/ports/\` on the SD card. Already installed? Start > Settings > Check for updates.
+          - Boxkeeper-knulli.zip and Pokemon-Vault-knulli.zip are the same build laid out for installs from before 0.16, which look for them when they check for updates.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/Boxkeeper-mac.zip out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip --clobber
+            gh release upload "$TAG" out/Boxkeeper-mac.zip out/Boxkeeper-handheld.zip out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip --clobber
           else
-            gh release create "$TAG" out/Boxkeeper-mac.zip out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip --target "$GITHUB_SHA" --title "Boxkeeper $TAG" --notes-file out/notes.md
+            gh release create "$TAG" out/Boxkeeper-mac.zip out/Boxkeeper-handheld.zip out/Boxkeeper-knulli.zip out/Pokemon-Vault-knulli.zip --target "$GITHUB_SHA" --title "Boxkeeper $TAG" --notes-file out/notes.md
           fi

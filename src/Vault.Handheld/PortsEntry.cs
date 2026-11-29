@@ -23,7 +23,11 @@ internal static class PortsEntry
             var launcher = Path.Combine(ports, Launcher);
             if (File.Exists(shipped) && !SameFile(shipped, launcher))
             {
-                File.Copy(shipped, launcher, true);
+                // A new file swapped in by name, never written over in place: the launcher that started us is still
+                // being read by bash, which would carry on reading from the new contents when Boxkeeper quits.
+                var tmp = launcher + ".new";
+                File.Copy(shipped, tmp, true);
+                File.Move(tmp, launcher, true);
                 try { File.SetUnixFileMode(launcher, (UnixFileMode)0b111_101_101); } catch (Exception) { }   // FAT cards ignore this
                 log.Add("launcher");
             }

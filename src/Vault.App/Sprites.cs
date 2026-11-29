@@ -15,7 +15,7 @@ public static class Sprites
             return b;
         try
         {
-            var uri = new Uri($"avares://PokemonVault/Assets/sprites/{rel}");
+            var uri = new Uri($"avares://Boxkeeper/Assets/sprites/{rel}");
             if (AssetLoader.Exists(uri))
             {
                 using var s = AssetLoader.Open(uri);

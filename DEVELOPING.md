@@ -55,7 +55,7 @@ ROM each time and never stored in this repository.
 
 The game is picked from the file name (`firered3ds.sav`, `swsh3ds.sav`,
 `hns3ds.sav`), from Heart & Soul's sector layout, or `--game`. Anything else
-goes through PKHeX. The vault lives in `~/PokemonVault` (or `$POKEVAULT`,
+goes through PKHeX. The vault lives in `~/Boxkeeper` (or `$BOXKEEPER`; `~/PokemonVault` from before 0.16 is renamed on first start,
 `--vault DIR`), outside `~/Documents` so it isn't synced to iCloud by default.
 
 ## Vault folder (format 1)

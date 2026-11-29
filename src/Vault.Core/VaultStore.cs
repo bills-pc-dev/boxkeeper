@@ -40,9 +40,28 @@ public sealed class VaultStore
     }
 
     public static string DefaultRoot =>
-        Environment.GetEnvironmentVariable("POKEVAULT") is { Length: > 0 } env
+        (Environment.GetEnvironmentVariable("BOXKEEPER") ?? Environment.GetEnvironmentVariable("POKEVAULT")) is { Length: > 0 } env
             ? env
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PokemonVault");
+            : Renamed(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PokemonVault"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Boxkeeper"));
+
+    /// <summary>
+    /// Before 0.16 the vault folder was called PokemonVault: moves it to its new name once (same disk, so nothing is
+    /// copied) and returns the new path. Leaves both alone if the new one already exists or the move fails.
+    /// </summary>
+    public static string Renamed(string oldPath, string newPath)
+    {
+        try
+        {
+            if (Directory.Exists(oldPath) && !Directory.Exists(newPath) && !File.Exists(newPath))
+                Directory.Move(oldPath, newPath);
+        }
+        catch (Exception)
+        {
+            return Directory.Exists(newPath) ? newPath : oldPath;
+        }
+        return Directory.Exists(newPath) || !Directory.Exists(oldPath) ? newPath : oldPath;
+    }
 
     /// <summary>Opens a vault folder, creating an empty one (8 boxes) if it isn't there.</summary>
     public static VaultStore Open(string root)

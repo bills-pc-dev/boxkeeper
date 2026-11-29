@@ -10,6 +10,11 @@ running Knulli). Keep Pokémon from all your games in one vault, move them betwe
 backup of every save it touches. It is built on [PKHeX.Core](https://github.com/kwsch/PKHeX), and in spirit is
 PKSM for devices PKSM doesn't run on.
 
+<p align="center">
+  <img src="docs/handheld-home.png" alt="Boxkeeper on a handheld: a tile for each game it found a save for" width="48%">
+  <img src="docs/mac-main.png" alt="Boxkeeper on a Mac: the save's boxes, the Pokémon picked and the vault" width="48%">
+</p>
+
 Supports the following:
 
 * GBA saves: FireRed, LeafGreen, Ruby, Sapphire, Emerald (`.sav`, `.srm`, `.fla`, Analogue Pocket and EverDrive copies)
@@ -33,16 +38,19 @@ Get the latest from **[Releases](../../releases/latest)**:
 | File | For |
 |---|---|
 | `Boxkeeper-mac.zip` | Apple Silicon Macs, macOS 12 or newer |
-| `Boxkeeper-knulli.zip` | 64-bit handhelds running Knulli (see [Which handhelds work](#which-handhelds-work)) |
+| `Boxkeeper-handheld.zip` | 64-bit handhelds running Knulli (see [Which handhelds work](#which-handhelds-work)) |
+
+The release also has `Boxkeeper-knulli.zip` and `Pokemon-Vault-knulli.zip`: the same build for copies installed
+before 0.16, which look for those names when they update. You don't need them for a new install.
 
 ## Installing on a handheld, step by step
 
 You only do this once. After that, Boxkeeper updates itself over Wi-Fi (**Start** on the home screen →
 **Check for updates**).
 
-**1. Download.** On your computer, download `Boxkeeper-knulli.zip` from [Releases](../../releases/latest) and
+**1. Download.** On your computer, download `Boxkeeper-handheld.zip` from [Releases](../../releases/latest) and
 double-click it to unzip. You get a folder with two things inside: `Boxkeeper.sh` and a folder called
-`PokemonVault`. Keep both.
+`Boxkeeper`. Keep both.
 
 **2. Open the handheld's files on your computer.** Pick whichever is easier:
 
@@ -74,14 +82,18 @@ double-click it to unzip. You get a folder with two things inside: `Boxkeeper.sh
 </details>
 
 **3. Copy Boxkeeper in.** Open the `roms` folder, then the `ports` folder inside it. Drag **both**
-`Boxkeeper.sh` and the `PokemonVault` folder into `ports`. When it's done you should have:
+`Boxkeeper.sh` and the `Boxkeeper` folder into `ports`. When it's done you should have:
 
 ```
 roms/
   ports/
     Boxkeeper.sh
-    PokemonVault/
+    Boxkeeper/
 ```
+
+Boxkeeper keeps its vault, settings and save backups in a folder of its own, `Boxkeeper` at the top of the
+card (next to `roms` and `saves`). Copies from before 0.16 called both folders `PokemonVault`; they're renamed
+to `Boxkeeper` by themselves the first time 0.16 starts, with everything in them kept.
 
 If you used the SD card, eject it properly (Mac: the ⏏ button next to it in Finder; Windows: **Safely Remove**)
 before taking it out, then put it back in the handheld.

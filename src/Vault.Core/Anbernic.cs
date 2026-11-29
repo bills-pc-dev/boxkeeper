@@ -19,8 +19,10 @@ public static class Anbernic
         return null;
     }
 
-    /// <summary>The handheld's vault folder (the handheld build keeps it in /userdata/PokemonVault).</summary>
-    public static string VaultRoot(string share) => Path.Combine(share, "PokemonVault");
+    /// <summary>The handheld's vault folder: /userdata/Boxkeeper, or /userdata/PokemonVault on builds before 0.16.</summary>
+    public static string VaultRoot(string share) =>
+        Directory.Exists(Path.Combine(share, "Boxkeeper")) || !Directory.Exists(Path.Combine(share, "PokemonVault"))
+            ? Path.Combine(share, "Boxkeeper") : Path.Combine(share, "PokemonVault");
 
     private static readonly string[] SaveDirs = ["saves/gba", "saves/nds", "roms/gba", "roms/nds", "roms/ports/pokedaisy/saves", "saves"];
     private static readonly string[] SaveExts = [".srm", ".sav", ".dsv", ".gba.sav", ".nds.sav"];

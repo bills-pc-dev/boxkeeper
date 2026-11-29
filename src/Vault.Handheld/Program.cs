@@ -5,9 +5,9 @@ using Vault.Core;
 namespace Vault.Handheld;
 
 /// <summary>
-/// PokemonVaultHandheld [--saves DIR]... [--roms DIR]... [--vault DIR] [--screenshot OUT.png --keys a,down,...]
+/// Boxkeeper [--saves DIR]... [--roms DIR]... [--vault DIR] [--screenshot OUT.png --keys a,down,...]
 /// On Knulli it finds saves in /userdata/saves and PokeDaisy's folder, ROMs in /userdata/roms/gba, and keeps the vault
-/// in /userdata/PokemonVault. --screenshot draws without a screen (for checking layouts), pressing --keys first.
+/// in /userdata/Boxkeeper. --screenshot draws without a screen (for checking layouts), pressing --keys first.
 /// </summary>
 internal static class Program
 {
@@ -34,7 +34,7 @@ internal static class Program
             saves.AddRange(SaveFinder.KnulliSaveDirs);
         if (roms.Count == 0)
             roms.AddRange(SaveFinder.KnulliRomDirs);
-        var vaultDir = Opt(args, "vault") ?? (Directory.Exists("/userdata") ? "/userdata/PokemonVault" : VaultStore.DefaultRoot);
+        var vaultDir = Opt(args, "vault") ?? (Directory.Exists("/userdata") ? VaultStore.Renamed("/userdata/PokemonVault", "/userdata/Boxkeeper") : VaultStore.DefaultRoot);
         var assets = Path.Combine(AppContext.BaseDirectory, "assets");
         var app = new HandheldApp(assets, VaultStore.Open(vaultDir), () => SaveFinder.Find(saves, roms));
 

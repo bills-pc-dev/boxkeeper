@@ -5,19 +5,19 @@
 # script also re-signs the whole bundle ad-hoc.
 set -euo pipefail
 RID=${1:-osx-arm64}
-APPVER=$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" "$(dirname "$0")/../src/Vault.App/Vault.App.csproj")
+APPVER=${APP_VERSION:-$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" "$(dirname "$0")/../src/Vault.App/Vault.App.csproj")}
 OUT=${2:-dist}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)
 APP="$OUT/Boxkeeper.app"
 PUB=$(mktemp -d)
 
-dotnet publish "$ROOT/src/Vault.App" -c Release -r "$RID" --self-contained -o "$PUB" -p:DebugType=none
+dotnet publish "$ROOT/src/Vault.App" -c Release -r "$RID" --self-contained -o "$PUB" -p:DebugType=none -p:Version="$APPVER"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -R "$PUB"/. "$APP/Contents/MacOS/"
 python3 "$ROOT/tools/make_icon.py" "$PUB/icon"
-cp "$PUB/icon.icns" "$APP/Contents/Resources/PokemonVault.icns"
+cp "$PUB/icon.icns" "$APP/Contents/Resources/Boxkeeper.icns"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -26,8 +26,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Boxkeeper</string>
   <key>CFBundleDisplayName</key><string>Boxkeeper</string>
   <key>CFBundleIdentifier</key><string>io.github.bills-pc-dev.boxkeeper</string>
-  <key>CFBundleExecutable</key><string>PokemonVault</string>
-  <key>CFBundleIconFile</key><string>PokemonVault</string>
+  <key>CFBundleExecutable</key><string>Boxkeeper</string>
+  <key>CFBundleIconFile</key><string>Boxkeeper</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$APPVER</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
@@ -37,7 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-chmod +x "$APP/Contents/MacOS/PokemonVault"
+chmod +x "$APP/Contents/MacOS/Boxkeeper"
 if command -v codesign >/dev/null; then
   codesign --force --deep -s - "$APP"
 fi

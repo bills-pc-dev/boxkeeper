@@ -37,6 +37,24 @@ public class VaultTests
     }
 
     [Fact]
+    public void OldVaultFolderIsRenamedOnceWithEverythingInIt()
+    {
+        var dir = TestSaves.TempDir();
+        var old = Path.Combine(dir, "PokemonVault");
+        VaultStore.Open(old);
+        File.WriteAllText(Path.Combine(old, "handheld-settings.json"), "{}");
+        var now = VaultStore.Renamed(old, Path.Combine(dir, "Boxkeeper"));
+        Assert.Equal(Path.Combine(dir, "Boxkeeper"), now);
+        Assert.False(Directory.Exists(old));
+        Assert.True(File.Exists(Path.Combine(now, "vault.json")));
+        Assert.True(File.Exists(Path.Combine(now, "handheld-settings.json")));
+        // Both there (a new one was already made): nothing is moved or merged.
+        Directory.CreateDirectory(old);
+        Assert.Equal(now, VaultStore.Renamed(old, now));
+        Assert.True(Directory.Exists(old));
+    }
+
+    [Fact]
     public void RemoveMovesFilesToReleased()
     {
         var dir = TestSaves.TempDir();

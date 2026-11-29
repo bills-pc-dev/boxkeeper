@@ -88,8 +88,10 @@ public sealed class GameLibrary
         {
             lib.Games = new();
         }
+        // The 3DS ports aren't public: only listed once one is set up, or with BOXKEEPER_3DS=1.
+        bool ports = Environment.GetEnvironmentVariable("BOXKEEPER_3DS") == "1";
         foreach (var d in Defaults())
-            if (lib.Games.All(g => g.Id != d.Id))
+            if (lib.Games.All(g => g.Id != d.Id) && (d.Kind != "3DS port" || ports))
                 lib.Games.Add(d);
         return lib;
     }

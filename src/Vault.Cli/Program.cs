@@ -74,6 +74,31 @@ try
             Console.WriteLine($"Put {mon} into box {box + 1} slot {slot + 1}. Backup: {backup}");
             break;
         }
+        case "remove-illegal" when pos.Count == 2:
+        {
+            // remove-illegal SAVE [--shiny-only] [--yes]   takes box Pokémon PKHeX flags as not legal out of the save (backed up first)
+            var session = SaveSession.Open(pos[1], Opt("game"),
+                Opt("table") is { } t3 ? PortTable.Load(t3) : Opt("rom") is { } rom3 ? RomTable.FromRom(rom3) : null);
+            var drop = new List<(int Box, int Slot, MonRecord Mon, string Why)>();
+            for (int b = 0; b < session.View.Boxes.Count; b++)
+                for (int i = 0; i < session.View.Boxes[b].Slots.Length; i++)
+                    if (session.View.Boxes[b].Slots[i] is { } m && (!opts.ContainsKey("shiny-only") || m.IsShiny)
+                        && Legality.Check(m) is (false, var why))
+                        drop.Add((b, i, m, why));
+            foreach (var d in drop)
+                Console.WriteLine($"  box {d.Box + 1,2} slot {d.Slot + 1,2}  {d.Mon,-24} {d.Why}");
+            Console.WriteLine($"{drop.Count} not legal.");
+            if (drop.Count == 0 || !opts.ContainsKey("yes"))
+            {
+                if (drop.Count > 0) Console.WriteLine("Run again with --yes to remove them (the save is backed up first).");
+                break;
+            }
+            foreach (var d in drop)
+                session.StageRemove(d.Box, d.Slot);
+            var bk = session.Commit(OpenVault().Backups);
+            Console.WriteLine($"Removed {drop.Count}. Backup of the old save: {bk}");
+            break;
+        }
         case "livingdex" when pos.Count == 2:
         {
             // livingdex SAVE [--shiny] [--level N] [--all]   one of every species the save can hold, into empty box slots
@@ -113,7 +138,7 @@ try
                 options: --game firered3ds|swsh3ds|hns3ds|unbound3ds|cfru   (else from the file name or layout)
                          --rom GAME.gba     the hack's ROM, to name its species/moves/items (Unbound, Radical Red...)
                          --table FILE.tsv   port species/move table (Sword & Shield 3DS)
-                         --vault DIR        vault folder (default ~/PokemonVault or $POKEVAULT)
+                         --vault DIR        vault folder (default ~/Boxkeeper or $BOXKEEPER)
                 """);
             return pos.Count == 0 ? 0 : 2;
     }

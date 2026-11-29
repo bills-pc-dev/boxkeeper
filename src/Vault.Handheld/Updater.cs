@@ -7,14 +7,14 @@ namespace Vault.Handheld;
 
 /// <summary>
 /// Gets the newest Knulli build from the public GitHub releases over Wi-Fi. The download is unpacked next to the
-/// program (ports/PokemonVault.update) and the launcher swaps it in the next time Vault starts, so nothing in use
-/// is replaced while it runs. Saves and the vault (/userdata/PokemonVault) are never touched.
+/// program (ports/Boxkeeper.update) and the launcher swaps it in the next time Vault starts, so nothing in use
+/// is replaced while it runs. Saves and the vault (/userdata/Boxkeeper) are never touched.
 /// </summary>
 internal static class Updater
 {
     public static string Repo => Environment.GetEnvironmentVariable("VAULT_UPDATE_REPO") ?? "bills-pc-dev/boxkeeper";
     /// <summary>The Knulli build's name in a release; the old name is still published for installs from before the rename.</summary>
-    private static readonly string[] Assets = ["Boxkeeper-knulli.zip", "Pokemon-Vault-knulli.zip"];
+    private static readonly string[] Assets = ["Boxkeeper-handheld.zip", "Boxkeeper-knulli.zip", "Pokemon-Vault-knulli.zip"];
 
     /// <summary>The build this is (written by make_knulli_port.sh), or "dev".</summary>
     public static string Installed
@@ -64,9 +64,9 @@ internal static class Updater
     public static void Stage(Release r)
     {
         var ports = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!;
-        var dest = Path.Combine(ports, "PokemonVault.update");
+        var dest = Path.Combine(ports, "Boxkeeper.update");
         var tmp = dest + ".part";
-        var zip = Path.Combine(ports, "PokemonVault.update.zip");
+        var zip = Path.Combine(ports, "Boxkeeper.update.zip");
         try
         {
             using (var http = Http())
@@ -76,7 +76,7 @@ internal static class Updater
             if (Directory.Exists(tmp))
                 Directory.Delete(tmp, true);
             ZipFile.ExtractToDirectory(zip, tmp);
-            if (!File.Exists(Path.Combine(tmp, "PokemonVault", "PokemonVaultHandheld")))
+            if (!File.Exists(Path.Combine(tmp, "Boxkeeper", "Boxkeeper")) && !File.Exists(Path.Combine(tmp, "PokemonVault", "PokemonVaultHandheld")))
                 throw new InvalidOperationException("The download doesn't look like a Vault build; nothing was changed.");
             if (Directory.Exists(dest))
                 Directory.Delete(dest, true);

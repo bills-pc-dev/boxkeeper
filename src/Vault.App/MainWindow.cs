@@ -703,7 +703,7 @@ public sealed partial class MainWindow : Window
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
                 },
                 T("BOXKEEPER", 18, FontWeight.Black),
-                T("v" + (typeof(MainWindow).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}" : "?"), 11, FontWeight.SemiBold, Dim),
+                T("v" + (typeof(MainWindow).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "?"), 11, FontWeight.SemiBold, Dim),
             },
         };
 
@@ -785,7 +785,7 @@ public sealed partial class MainWindow : Window
                 Children =
                 {
                     T("No game open", 18, FontWeight.Bold),
-                    Wrap("Pick a game and show the vault where its save is (a cartridge dump, Analogue Pocket, EverDrive, emulator or one of our 3DS ports). " +
+                    Wrap("Pick a game and show the vault where its save is (a cartridge dump, Analogue Pocket, EverDrive or emulator). " +
                          "It remembers it after that. ROM hacks also want their ROM, to name their own Pokémon and moves."),
                     Btn("Games", ShowGames, Accent),
                 },
