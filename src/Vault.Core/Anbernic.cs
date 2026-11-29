@@ -58,10 +58,13 @@ public static class Anbernic
 /// <summary>What a vault sync did.</summary>
 public sealed record VaultSyncResult(int ToHere, int ToThere)
 {
-    public string Message => (ToHere, ToThere) switch
+    public int Removed { get; init; }
+
+    public string Message => (ToHere, ToThere, Removed) switch
     {
-        (0, 0) => "Both vaults already have the same Pokémon.",
-        _ => $"{Plural(ToHere)} copied to this vault, {Plural(ToThere)} copied to the other one.",
+        (0, 0, 0) => "Both vaults already have the same Pokémon.",
+        _ => $"{Plural(ToHere)} copied to this vault, {Plural(ToThere)} copied to the other one"
+             + (Removed > 0 ? $", {Plural(Removed)} removed that had been removed on the other side." : "."),
     };
 
     private static string Plural(int n) => n == 1 ? "1 Pokémon" : $"{n} Pokémon";
@@ -69,15 +72,39 @@ public sealed record VaultSyncResult(int ToHere, int ToThere)
 
 public static class VaultSync
 {
+    /// <summary>Written in a vault by the handheld while it runs (refreshed each minute).</summary>
+    public const string InUseFile = "in-use.txt";
+
+    /// <summary>True when the handheld has this vault open now (its in-use file was refreshed in the last 3 minutes).</summary>
+    public static bool InUse(string vaultRoot)
+    {
+        var f = Path.Combine(vaultRoot, InUseFile);
+        return File.Exists(f) && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromMinutes(3);
+    }
+
     /// <summary>
     /// Makes two vaults hold the same Pokémon: each one missing from the other is copied over (same Pokémon = same
     /// PID, trainer and species). Nothing is removed or changed; vault.json is snapshotted first as with every add.
     /// </summary>
     public static VaultSyncResult Merge(VaultStore here, VaultStore there)
     {
+        static (uint, ushort, ushort, ushort, int) Key(MonRecord m) => (m.Pid, m.Tid, m.Sid, m.Species, m.NativeSpecies);
+        // Removed on one side (kept in released/): removed on the other too, never copied back.
+        // Only if it was removed after this copy went in: one copied in again later stays.
+        var gone = new Dictionary<(uint, ushort, ushort, ushort, int), DateTime>();
+        foreach (var (m, when) in here.Released().Concat(there.Released()))
+            if (!gone.TryGetValue(Key(m), out var t) || when > t)
+                gone[Key(m)] = when;
+        int removed = 0;
+        foreach (var v in new[] { here, there })
+            foreach (var (box, slot, uid) in v.Occupied().ToList())
+                if (gone.TryGetValue(Key(v.Get(uid)), out var at) && at > v.AddedAt(uid))
+                {
+                    v.Remove(box, slot);
+                    removed++;
+                }
         var a = here.Occupied().Select(x => here.Get(x.Uid)).ToList();
         var b = there.Occupied().Select(x => there.Get(x.Uid)).ToList();
-        static (uint, ushort, ushort, ushort, int) Key(MonRecord m) => (m.Pid, m.Tid, m.Sid, m.Species, m.NativeSpecies);
         var inA = a.Select(Key).ToHashSet();
         var inB = b.Select(Key).ToHashSet();
         int toHere = 0, toThere = 0;
@@ -91,6 +118,7 @@ public static class VaultSync
             there.Add(m, allowSame: true);
             toThere++;
         }
+        return new VaultSyncResult(toHere, toThere) { Removed = removed };
         return new VaultSyncResult(toHere, toThere);
     }
 }

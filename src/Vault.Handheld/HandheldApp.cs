@@ -66,6 +66,8 @@ internal sealed partial class HandheldApp
         public int Index { get; set; }
     }
 
+    public string VaultRoot => _vault.Root;
+
     public HandheldApp(string assets, VaultStore vault, Func<List<FoundSave>> find)
     {
         _assets = assets;
@@ -239,7 +241,7 @@ internal sealed partial class HandheldApp
         if (_inVault)
         {
             var uid = _vault.Index.Boxes.ElementAtOrDefault(_vaultBox)?.Slots.ElementAtOrDefault(_cursor);
-            return uid == null ? null : _vault.Get(uid);
+            return uid == null ? null : VaultMon(uid);
         }
         var v = _session!.View;
         return _box < 0 ? v.Party.ElementAtOrDefault(_cursor) : v.Boxes[_box].Slots.ElementAtOrDefault(_cursor);
@@ -321,6 +323,17 @@ internal sealed partial class HandheldApp
         put.Add(("Remove from the vault", () => RemoveFromVault(m)));
         put.Add(("Cancel", () => { }));
         Ask($"Put {m} into {_current.Title}?", body, put.ToArray());
+    }
+
+    // Vault Pokémon by uid. A vault file never changes under the same uid, so each is read (and legality checked)
+    // once, not on every frame: reading 30 files and checking them 60 times a second froze the handheld.
+    private readonly Dictionary<string, MonRecord> _vaultMons = new();
+
+    private MonRecord VaultMon(string uid)
+    {
+        if (!_vaultMons.TryGetValue(uid, out var m))
+            _vaultMons[uid] = m = _vault.Get(uid);
+        return m;
     }
 
     private void SortVault()
@@ -439,7 +452,7 @@ internal sealed partial class HandheldApp
         {
             var at = FirstFree();
             if (at == null) { full = true; break; }
-            var m = _vault.Get(uid!);
+            var m = VaultMon(uid!);
             if (_session!.Check(m, at.Value.Box, at.Value.Slot).Red.Count > 0) { refused++; continue; }
             try { _session.Stage(m, at.Value.Box, at.Value.Slot, acceptAmber: true); put++; }
             catch (Exception) { refused++; }
@@ -652,7 +665,7 @@ internal sealed partial class HandheldApp
         if (_inVault)
         {
             var vb = _vault.Index.Boxes[_vaultBox];
-            slots = vb.Slots.Select(uid => uid == null ? null : _vault.Get(uid)).ToArray();
+            slots = vb.Slots.Select(uid => uid == null ? null : VaultMon(uid)).ToArray();
             title = $"VAULT · {vb.Name}";
         }
         else

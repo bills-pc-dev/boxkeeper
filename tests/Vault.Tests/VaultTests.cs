@@ -142,6 +142,18 @@ public class VaultSyncTests
         Assert.Equal(3, mac.Occupied().Count());
         Assert.Equal(3, hand.Occupied().Count());
         Assert.Equal((0, 0), (VaultSync.Merge(mac, hand).ToHere, VaultSync.Merge(mac, hand).ToThere));
+
+        // Removed on the handheld: removed from the Mac's vault on the next sync, not copied back.
+        var (b, sl, _) = hand.Occupied().First(x => hand.Get(x.Uid).Species == 25);
+        hand.Remove(b, sl);
+        var r2 = VaultSync.Merge(mac, hand);
+        Assert.Equal((0, 0, 1), (r2.ToHere, r2.ToThere, r2.Removed));
+        Assert.Equal(2, mac.Occupied().Count());
+        Assert.Equal(2, hand.Occupied().Count());
+        // Copied in again on purpose: it stays.
+        mac.Add(save.Boxes[0].Slots[0]!);
+        VaultSync.Merge(mac, hand);
+        Assert.Equal(3, mac.Occupied().Count());
     }
 
     [Fact]

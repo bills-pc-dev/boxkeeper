@@ -70,7 +70,38 @@ public sealed partial class MainWindow : Window
         dock.Children.Add(_top);
         dock.Children.Add(body);
         Content = new Grid { Children = { dock, _overlay } };
+        AutoSync();
         Refresh();
+        // The Anbernic's share may be mounted after Boxkeeper opens: look again every half minute until it syncs once.
+        Avalonia.Threading.DispatcherTimer.Run(() => { if (!_autoSynced) { AutoSync(); if (_autoSynced) Refresh(); } return !_autoSynced; },
+            TimeSpan.FromSeconds(30));
+    }
+
+    private bool _autoSynced;
+
+    /// <summary>When the Anbernic's share is mounted, the two vaults are merged once by themselves (adds and removals).</summary>
+    private void AutoSync()
+    {
+        if (Environment.GetEnvironmentVariable("BOXKEEPER_NO_AUTOSYNC") == "1" || Anbernic.Mounted() is not { } share)
+            return;
+        try
+        {
+            var root = Anbernic.VaultRoot(share);
+            if (!Directory.Exists(root))
+                return;
+            if (VaultSync.InUse(root))
+            {
+                _status = "Boxkeeper is open on the Anbernic: close it there and the vaults sync by themselves.";
+                return;
+            }
+            _autoSynced = true;
+            var r = VaultSync.Merge(_vault, VaultStore.Open(root));
+            _status = "Anbernic vault synced: " + r.Message;
+        }
+        catch (Exception e)
+        {
+            _status = "Couldn't sync with the Anbernic's vault: " + e.Message;
+        }
     }
 
     // ---------------------------------------------------------------- loading

@@ -121,6 +121,7 @@ public sealed class VaultStore
         if (!allowSame && FindSame(mon) is { } existing)
             throw new InvalidOperationException($"That Pokémon is already in the vault ({existing}).");
         Snapshot();
+        Unrelease(mon);
         var (box, slot) = FirstFree();
         var copy = JsonSerializer.Deserialize<MonRecord>(JsonSerializer.Serialize(mon, Json), Json)!;
         copy.Uid = Guid.NewGuid().ToString("N");
@@ -148,7 +149,11 @@ public sealed class VaultStore
         {
             var from = Path.Combine(MonDir, uid + ext);
             if (File.Exists(from))
-                File.Move(from, Path.Combine(released, uid + ext), overwrite: true);
+            {
+                var to = Path.Combine(released, uid + ext);
+                File.Move(from, to, overwrite: true);
+                File.SetLastWriteTimeUtc(to, DateTime.UtcNow); // when it was removed, for syncing
+            }
         }
         Index.Boxes[box].Slots[slot] = null;
         SaveIndex();
@@ -180,6 +185,48 @@ public sealed class VaultStore
                 Index.Boxes[i].Slots[s] = at < order.Count ? order[at++] : null;
         SaveIndex();
         Log($"sort {(box is { } one ? $"box {one + 1}" : "all boxes")} by {by.ToString().ToLowerInvariant()} ({order.Count} Pokémon)");
+    }
+
+    /// <summary>Copying a removed Pokémon in again brings it back: its released/ files go, so syncing won't remove it.</summary>
+    private void Unrelease(MonRecord m)
+    {
+        var dir = Path.Combine(Root, "released");
+        if (!Directory.Exists(dir))
+            return;
+        foreach (var f in Directory.GetFiles(dir, "*.json"))
+        {
+            try
+            {
+                var o = JsonSerializer.Deserialize<MonRecord>(File.ReadAllText(f), Json)!;
+                if (o.Pid == m.Pid && o.Tid == m.Tid && o.Sid == m.Sid && o.Species == m.Species && o.NativeSpecies == m.NativeSpecies)
+                {
+                    var keep = Path.Combine(Backups.Root, "released");
+                    Directory.CreateDirectory(keep);
+                    foreach (var ext in new[] { ".json", ".pk3" })
+                        if (File.Exists(Path.ChangeExtension(f, ext)))
+                            File.Move(Path.ChangeExtension(f, ext), Path.Combine(keep, Path.GetFileNameWithoutExtension(f) + ext), true);
+                }
+            }
+            catch (Exception) { }
+        }
+    }
+
+    /// <summary>When a vault Pokémon was put in (its file's time).</summary>
+    public DateTime AddedAt(string uid) => File.GetLastWriteTimeUtc(Path.Combine(MonDir, uid + ".json"));
+
+    /// <summary>Pokémon taken out of the vault (their files in released/), with when.</summary>
+    public IEnumerable<(MonRecord Mon, DateTime When)> Released()
+    {
+        var dir = Path.Combine(Root, "released");
+        if (!Directory.Exists(dir))
+            yield break;
+        foreach (var f in Directory.GetFiles(dir, "*.json"))
+        {
+            MonRecord? m = null;
+            try { m = JsonSerializer.Deserialize<MonRecord>(File.ReadAllText(f), Json); } catch (Exception) { }
+            if (m != null)
+                yield return (m, File.GetLastWriteTimeUtc(f));
+        }
     }
 
     private (int, int) FirstFree()

@@ -183,8 +183,17 @@ internal static class Program
         bool logInput = Environment.GetEnvironmentVariable("VAULT_INPUT_LOG") == "1";
         Btn? last = null;
         long lastAt = 0;
+        // While Boxkeeper runs here, a file in the vault says so (refreshed each minute), so the Mac doesn't sync into
+        // a vault this copy has open and would write over.
+        var inUse = Path.Combine(app.VaultRoot, VaultSync.InUseFile);
+        long beat = 0;
         while (!app.QuitRequested)
         {
+            if (Environment.TickCount64 - beat > 60_000)
+            {
+                try { File.WriteAllText(inUse, DateTime.UtcNow.ToString("O")); } catch (Exception) { }
+                beat = Environment.TickCount64;
+            }
             if (Sdl.SDL_WaitEventTimeout(ev, 500) == 0)
                 continue;
             uint type = BitConverter.ToUInt32(ev, 0);
@@ -236,8 +245,9 @@ internal static class Program
         }
         return Done();
 
-        static int Done()
+        int Done()
         {
+            try { File.Delete(inUse); } catch (Exception) { }
             Sdl.SDL_Quit();
             return 0;
         }
