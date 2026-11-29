@@ -144,11 +144,34 @@ internal sealed partial class HandheldApp
                 _inVault = true;
                 _session = null;
                 break;
+            case Btn.Y: PickSaveFile(); break;
             case Btn.Start: SettingsMenu(); break;
             case Btn.B or Btn.Select:
                 Ask("Quit Boxkeeper?", "", ("Quit", () => QuitRequested = true), ("Stay", () => { }));
                 break;
         }
+    }
+
+    /// <summary>Every save file found on the card, by file name and folder, to open one directly.</summary>
+    private void PickSaveFile()
+    {
+        var saves = _saves ?? [];
+        var rows = saves.Select((f, i) => new PickRow(Path.GetFileName(f.Path),
+            $"{f.View.Game.ToUpperInvariant()} · {f.View.Trainer} · {f.View.PlayTime} · {ShortDir(f.Path)}", (ushort)i)).ToList();
+        rows.Add(new PickRow("Look again (scan the card)", "After copying a save over, choose this to find it", ushort.MaxValue));
+        OpenPicker($"Save files ({saves.Count})", rows, 0, i =>
+        {
+            if (i == ushort.MaxValue)
+                Scan();
+            else if (i < saves.Count)
+                OpenSave(saves[i]);
+        });
+    }
+
+    private static string ShortDir(string path)
+    {
+        var dir = Path.GetDirectoryName(path) ?? "";
+        return dir.StartsWith("/userdata/", StringComparison.Ordinal) ? dir["/userdata/".Length..] : dir;
     }
 
     private void OpenSave(FoundSave f)
@@ -581,7 +604,7 @@ internal sealed partial class HandheldApp
             : _evs != null ? (_evs.Ivs ? "Left/Right ±1   L 0   R 31   Y all 31   A done" : "Left/Right ±4   L none   R 252   A done")
             : _editor != null ? "A choose   Left/Right change   Y clear move   Start done   B back"
             : _bag != null ? "Left/Right ±1   X/Y ±10   L/R pocket   Start save bag   B back"
-            : _session == null && !_inVault ? "A open   X vault   Start settings   B quit"
+            : _session == null && !_inVault ? "A open   Y all save files   X vault   Start settings   B quit"
             : _inVault ? "A put into save   X back to save   L/R box   B back"
             : "A edit / copy   X vault   L/R box   Start menu   B back";
         if (_session is { Dirty: true } s)

@@ -114,7 +114,8 @@ tiles are games it supports but hasn't found a save for yet: choose one to see w
 <p align="center"><img src="docs/guide-handheld.png" alt="Pick a save, choose a Pokémon, edit it, copy it to the vault, put it into another game, save"></p>
 
 Controls: **D-pad** move · **A** choose · **B** back · **X** save ⇄ vault · **L/R** change box · **Start** menu
-(Save, Bag, New Pokémon, Event Pokémon, Undo) · **Select + Start** quit.
+(Save, Bag, New Pokémon, Event Pokémon, Undo) · **Select + Start** quit. On the home screen, **Y** lists every
+save file found by its file name and folder, so you can open a particular one (useful with two saves of one game).
 
 **A** on a Pokémon also offers **Why isn't it legal?** (every problem PKHeX finds, in full) and **Remove** (from a save:
 written when you save, backed up first; from the vault: its files move to the vault's `released` folder). In

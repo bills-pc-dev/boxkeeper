@@ -42,6 +42,8 @@ internal sealed partial class HandheldApp
             return _home;
         var tiles = new List<HomeTile>();
         var found = new HashSet<string>();
+        // Two saves of the same game look alike: show their file names on the tiles then.
+        var gameCounts = (_saves ?? []).GroupBy(f => f.View.Game.ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Count());
         foreach (var f in _saves ?? [])
         {
             var id = f.View.Game.ToLowerInvariant();
@@ -50,13 +52,14 @@ internal sealed partial class HandheldApp
             if (retail)
                 found.Add(game.Title!);
             ushort species = retail ? game.Species : f.View.Party.FirstOrDefault(m => !m.IsEgg)?.Species ?? f.View.AllMons.FirstOrDefault()?.Species ?? 0;
-            string sub = $"{f.View.Trainer} · {f.View.PlayTime} · {f.Where}";
+            string sub = gameCounts[id] > 1 ? $"{f.View.Trainer} · {Path.GetFileName(f.Path)}" : $"{f.View.Trainer} · {f.View.PlayTime} · {f.Where}";
             tiles.Add(new HomeTile(retail ? game.Title! : f.Title, sub, species, retail ? game.Color : HackColor, f, ""));
         }
         foreach (var g in Supported.Where(g => !found.Contains(g.Title)))
             tiles.Add(new HomeTile(g.Title, "No save found", g.Species, g.Color, null,
                 $"Boxkeeper looks in saves/{g.Folder} (RetroArch{(g.Folder == "nds" ? ", DraStic" : "")}), next to the game in roms/{g.Folder}, " +
                 "and in PokeDaisy's saves folder. Play the game and save once in it, then choose Look again. " +
+                "Y on this screen lists every save file found, by name. " +
                 "To copy a save over from a computer (over Wi-Fi or with the SD card), see the README."));
         tiles.Add(new HomeTile("ROM hacks", "Unbound, Odyssey, Heart & Soul…", 0, HackColor, null,
             "CFRU hacks (Unbound, Radical Red, Odyssey…) and pokeemerald-expansion hacks (Heart & Soul, Lazarus…) work when " +
