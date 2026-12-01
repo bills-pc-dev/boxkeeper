@@ -416,9 +416,47 @@ public sealed class CfruTarget : SectorTarget
             BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(0x58 + 2 * i), (ushort)stat[i]);
     }
 
-    public override void Set(int box, int slot, PKM pk) => Native(pk, box, slot).CopyTo(Slot(box, slot));
+    public override void Set(int box, int slot, PKM pk)
+    {
+        var native = Native(pk, box, slot);
+        native.CopyTo(Slot(box, slot));
+        if (Dex is { } dex && Read(native, box) is { Species: > 0, IsEgg: false } m)
+            dex.MarkCaught(m.Species);
+    }
 
     public override void Clear(int box, int slot) => Slot(box, slot).Clear();
+
+    private CfruDex? _dex;
+    private bool _dexLooked;
+
+    /// <summary>Where this hack keeps its Pokédex flags, worked out from the save itself; null when it can't be told.</summary>
+    internal CfruDex? Dex
+    {
+        get
+        {
+            if (!_dexLooked)
+            {
+                _dexLooked = true;
+                var have = new List<ushort>();
+                for (int b = -1; b < (_plain ? 14 : CfruSaveReader.Boxes); b++)
+                    for (int sl = 0; sl < (b < 0 ? Math.Min((int)_sb1[0x34], 6) : CfruSaveReader.BoxMons); sl++)
+                    {
+                        try
+                        {
+                            var raw = Slot(b < 0 ? Party : b, sl).ToArray();
+                            if (!Empty(raw) && Read(raw, b < 0 ? Party : b) is { Species: > 0, IsEgg: false, ChecksumOk: true } m)
+                                have.Add(m.Species);
+                        }
+                        catch (Exception)
+                        {
+                            // A box this save doesn't have (64 KB file): skip it.
+                        }
+                    }
+                _dex = CfruDex.Find(_sb1, _sb2, have);
+            }
+            return _dex;
+        }
+    }
 
     /// <summary>Odyssey keeps the tail of sector 13 at this RAM address (CFRU proper puts its "parasite" block elsewhere).</summary>
     private const uint OdysseySector13Tail = 0x0203C424;
@@ -477,5 +515,49 @@ public sealed class CfruTarget : SectorTarget
                 Refoot(sec, Data);
         }
         return Finish();
+    }
+}
+
+
+/// <summary>
+/// A CFRU hack's Pokédex seen/caught flags (one bit per National Dex number). Unbound keeps 999 of each in SaveBlock1
+/// at 0x310/0x38D; others (Odyssey) keep Fire Red's 416 in SaveBlock2 at 0x5C/0x28. Which one is in use is told
+/// from the save: the Pokémon already in it must nearly all be marked caught there, and everything caught also seen.
+/// </summary>
+internal sealed class CfruDex
+{
+    private readonly byte[] _block;
+    private readonly int _seen, _owned, _bytes;
+
+    private CfruDex(byte[] block, int seen, int owned, int bytes) => (_block, _seen, _owned, _bytes) = (block, seen, owned, bytes);
+
+    public static CfruDex? Find(byte[] sb1, byte[] sb2, IReadOnlyCollection<ushort> have)
+    {
+        if (have.Count < 3)
+            return null;
+        CfruDex? best = null;
+        double bestScore = 0;
+        foreach (var d in new[] { new CfruDex(sb1, 0x310, 0x38D, 125), new CfruDex(sb2, 0x5C, 0x28, 52) })
+        {
+            var fits = have.Where(sp => (sp - 1) / 8 < d._bytes).ToList();
+            if (fits.Count < have.Count * 0.9)
+                continue;
+            double score = fits.Count(d.Caught) / (double)fits.Count;
+            bool ownedAreSeen = Enumerable.Range(0, d._bytes).All(i => (d._block[d._owned + i] & ~d._block[d._seen + i]) == 0);
+            if (score >= 0.8 && ownedAreSeen && score > bestScore)
+                (best, bestScore) = (d, score);
+        }
+        return best;
+    }
+
+    public bool Caught(ushort national) => (_block[_owned + (national - 1) / 8] >> ((national - 1) % 8) & 1) != 0;
+
+    public void MarkCaught(ushort national)
+    {
+        if (national == 0 || (national - 1) / 8 >= _bytes)
+            return;
+        byte bit = (byte)(1 << ((national - 1) % 8));
+        _block[_seen + (national - 1) / 8] |= bit;
+        _block[_owned + (national - 1) / 8] |= bit;
     }
 }

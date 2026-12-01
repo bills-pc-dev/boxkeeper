@@ -27,7 +27,7 @@ public class LivingDexTests
         Assert.True(plan.Checked);
         Assert.True(ready.Count >= 375, plan.Summary() + "\n" + string.Join(", ", plan.LeftOut.Select(e => e.Name + ":" + e.Reason)));
         Assert.DoesNotContain(ready, e => e.Species == 1); // already in the party
-        Assert.All(ready, e => Assert.True(new LegalityAnalysis(e.Pk3!).Valid, $"{e.Name} L{e.Level}"));
+        Assert.All(ready, e => Assert.True(new LegalityAnalysis(e.Pk!).Valid, $"{e.Name} L{e.Level}"));
         Assert.True(ready.Max(e => e.Level) <= 70, plan.Summary());
         Assert.True(ready.Average(e => e.Level) < 25, plan.Summary());
         Assert.Equal(5, ready.First(e => e.Species == (ushort)Species.Charmander).Level);
@@ -58,7 +58,7 @@ public class LivingDexTests
         Assert.All(ready, e => Assert.True(e.Level >= 30));
         Assert.Equal(30, ready.First(e => e.Species == (ushort)Species.Pidgey).Level);
         Assert.Equal(36, ready.First(e => e.Species == (ushort)Species.Charizard).Level); // can't be lower than it evolves
-        Assert.All(ready.Take(40), e => Assert.True(new LegalityAnalysis(e.Pk3!).Valid, e.Name));
+        Assert.All(ready.Take(40), e => Assert.True(new LegalityAnalysis(e.Pk!).Valid, e.Name));
     }
 
     [Fact]

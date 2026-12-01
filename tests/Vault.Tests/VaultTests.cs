@@ -55,6 +55,41 @@ public class VaultTests
     }
 
     [Fact]
+    public void TwoMacsSharingOneCloudVaultKeepEachOthersPokemon()
+    {
+        var dir = TestSaves.TempDir();
+        var s = FireRedWith(dir, TestSaves.Mon(25, 135, [84], pid: 1), TestSaves.Mon(1, 135, [33], pid: 2),
+            TestSaves.Mon(4, 135, [33], pid: 3), TestSaves.Mon(7, 135, [33], pid: 4));
+        var m = s.Boxes[0].Slots.OfType<MonRecord>().ToArray();
+        var root = Path.Combine(dir, "iCloud", "Boxkeeper");
+        var a = VaultStore.Open(root);
+        var b = VaultStore.Open(root);
+
+        // Each Mac adds one while the other's copy of the layout is out of date: both are kept, in different slots.
+        var (ab, asl, au) = a.Add(m[0]);
+        Thread.Sleep(20);
+        var (bb, bsl, bu) = b.Add(m[1]);
+        Assert.NotEqual((ab, asl), (bb, bsl));
+        Assert.True(a.Refresh());
+        Assert.Equal(new[] { au, bu }.Order(), a.Occupied().Select(o => o.Uid).Order());
+
+        // The cloud kept an older vault.json (both wrote at once): the Pokémon whose file is there comes back.
+        var old = File.ReadAllText(Path.Combine(root, "vault.json"));
+        a.Add(m[2]);
+        File.WriteAllText(Path.Combine(root, "vault.json"), old);
+        File.SetLastWriteTimeUtc(Path.Combine(root, "vault.json"), DateTime.UtcNow.AddSeconds(5));
+        var c = VaultStore.Open(root);
+        Assert.Equal(3, c.Occupied().Count());
+
+        // Removed on one Mac, then the other (still showing it) tries too: it says so instead of removing something else.
+        Thread.Sleep(20);
+        c.Remove(bb, bsl);
+        var e = Assert.Throws<InvalidOperationException>(() => b.Remove(bb, bsl));
+        Assert.Contains("already", e.Message);
+        Assert.Equal(2, VaultStore.Open(root).Occupied().Count());
+    }
+
+    [Fact]
     public void SortPacksTheVaultInDexOrder()
     {
         var dir = TestSaves.TempDir();

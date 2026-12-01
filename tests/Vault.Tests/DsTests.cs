@@ -52,6 +52,91 @@ public class DsTests
         return SaveOpener.Open(path).Boxes[0].Slots[0]!;
     }
 
+    [Theory]
+    [InlineData(GameVersion.HG)]
+    [InlineData(GameVersion.B2)]
+    public void DsLivingDexIsLegalAndGoesIn(GameVersion game)
+    {
+        var dir = TestSaves.TempDir();
+        var path = Blank(dir, game, $"{game}.sav");
+        var s = SaveSession.Open(path);
+        var plan = LivingDex.Plan(s, new LivingDexOptions());
+        var ready = plan.Ready.ToList();
+        var why = plan.Summary();
+        Assert.True(ready.Count >= (game == GameVersion.HG ? 400 : 500), why);
+        Assert.All(ready, e => Assert.True(new LegalityAnalysis(e.Pk!).Valid, $"{e.Name} L{e.Level}"));
+        Assert.All(ready, e => Assert.Equal(s.DsSav!.PKMType, e.Pk!.GetType()));
+        int n = s.StageLivingDex(plan);
+        s.Commit(new BackupStore(Path.Combine(dir, "vault")));
+        var again = SaveOpener.Open(path);
+        Assert.True(again.ChecksumsOk);
+        Assert.Equal(n, again.Boxes.Sum(b => b.Count));
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), $"bk-livingdex-{game}.txt"), why);
+    }
+
+    [Fact]
+    public void DsMovePickerKnowsEachGamesTms()
+    {
+        var dir = TestSaves.TempDir();
+        var hg = SaveSession.Open(Blank(dir, GameVersion.HG, "tm-hg.sav")).Map.TmMoves((ushort)Species.Pikachu);
+        Assert.Contains((ushort)Move.Thunderbolt, hg);
+        Assert.Contains((ushort)Move.Flash, hg);
+        Assert.Contains((ushort)Move.Strength, hg);
+        Assert.DoesNotContain((ushort)Move.VoltSwitch, hg);
+        var b2 = SaveSession.Open(Blank(dir, GameVersion.B2, "tm-b2.sav")).Map.TmMoves((ushort)Species.Pikachu);
+        Assert.Contains((ushort)Move.VoltSwitch, b2);
+        Assert.DoesNotContain((ushort)Move.Flamethrower, b2);
+    }
+
+    [Fact]
+    public void DsEventsAndNewPokemonAreLegal()
+    {
+        var dir = TestSaves.TempDir();
+        foreach (var game in new[] { GameVersion.HG, GameVersion.B2 })
+        {
+            var path = Blank(dir, game, $"ev-{game}.sav");
+            var s = SaveSession.Open(path);
+            var gifts = Events.For(s);
+            Assert.True(gifts.Count > 50, $"{game}: {gifts.Count}");
+            File.WriteAllLines(Path.Combine(Path.GetTempPath(), $"bk-events-{game}.txt"), gifts.Select(g => g.Title + " | " + g.Detail));
+            var gift = gifts.First(g => g.Title.Contains(game == GameVersion.HG ? "Arceus" : "Victini", StringComparison.OrdinalIgnoreCase));
+            s.StageEvent(gift, 0, 0);
+            s.StageNew((ushort)Species.Pikachu, 12, 0, 1);
+            s.Commit(new BackupStore(Path.Combine(dir, "vault")));
+            Assert.True(SaveUtil.TryGetSaveFile(File.ReadAllBytes(path), out var sav, path));
+            var ev = sav!.GetBoxSlotAtIndex(0, 0);
+            var pika = sav.GetBoxSlotAtIndex(0, 1);
+            Assert.Equal(gift.Species, ev.Species);
+            Assert.True(new LegalityAnalysis(ev).Valid, $"{game} {gift.Title}: " + new LegalityAnalysis(ev).Report());
+            Assert.Equal((ushort)Species.Pikachu, pika.Species);
+            Assert.True(new LegalityAnalysis(pika).Valid, $"{game} Pikachu: " + new LegalityAnalysis(pika).Report());
+            Assert.True(pika.CurrentLevel >= 12);
+        }
+    }
+
+    [Fact]
+    public void PuttingAPokemonInMarksItCaughtInThatGamesPokedex()
+    {
+        var dir = TestSaves.TempDir();
+        var pika = FireRedPikachu(dir);
+        var fr = Path.Combine(dir, "fr2.sav");
+        File.WriteAllBytes(fr, TestSaves.FireRed([], []));
+        var hg = Blank(dir, GameVersion.HG, "hg.sav");
+        foreach (var path in new[] { fr, hg })
+        {
+            var s = SaveSession.Open(path);
+            s.Stage(pika, 0, 1, acceptAmber: true);
+            if (!s.IsDs)
+                s.StageNew((ushort)Species.Bulbasaur, 5, 0, 2);
+            s.Commit(new BackupStore(Path.Combine(dir, "vault")));
+            Assert.True(SaveUtil.TryGetSaveFile(File.ReadAllBytes(path), out var sav, path));
+            Assert.True(sav!.GetCaught((ushort)Species.Pikachu), path);
+            if (path == fr)
+                Assert.True(sav.GetCaught((ushort)Species.Bulbasaur), path);
+            Assert.False(sav.GetCaught((ushort)Species.Mew), path);
+        }
+    }
+
     [Fact]
     public void Gen3MonMovesUpToHeartGoldLikePalPark()
     {

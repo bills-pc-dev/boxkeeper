@@ -117,6 +117,10 @@ try
             Console.WriteLine($"Put {n} Pokémon into {pos[1]} (backed up first).");
             break;
         }
+        case "roundtrip" when pos.Count >= 3 && pos[1] == "prep":
+            return RoundTrip.Prep(pos[2], Opt("from"), Opt("vault") ?? Path.Combine(Path.GetTempPath(), "bk-roundtrip"), Opt("rom") is { } rr ? RomTable.FromRom(rr) : null);
+        case "roundtrip" when pos.Count == 4 && pos[1] == "compare":
+            return RoundTrip.Compare(pos[2], pos[3], Opt("rom") is { } rc ? RomTable.FromRom(rc) : null);
         case "backup" when pos.Count == 2:
         {
             var save = OpenSave(pos[1]);
@@ -146,7 +150,7 @@ try
 }
 catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException)
 {
-    Console.Error.WriteLine("error: " + e.Message);
+    Console.Error.WriteLine("error: " + e.Message + (Environment.GetEnvironmentVariable("BK_DEBUG") == "1" ? "\n" + e.StackTrace : ""));
     return 1;
 }
 

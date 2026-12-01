@@ -22,7 +22,7 @@ Supports the following:
 * GBA ROM hacks built on CFRU (Unbound, Radical Red, Odyssey…) and pokeemerald-expansion (Heart & Soul, Lazarus, Elite Redux…), with the hack's own ROM next to the save
 * Any other save PKHeX can read (Gen 1 to 9), on the Mac, for looking at and copying into the vault
 * Moving Pokémon up a generation: GBA to Gen 4 (like Pal Park), Gen 4 to Gen 5 (like Poké Transfer)
-* All 123 real Gen 3 event distributions, made exactly as they were given out
+* Real event distributions, made exactly as they were given out: all 123 from Gen 3, and the DS games' Mystery Gifts
 
 > **Made with AI.** Almost all of Boxkeeper's code, tests, docs and its logo were written by an AI, Claude by
 > Anthropic, working under a human maintainer's direction. See [AI disclosure](#ai-disclosure) for the details.
@@ -132,6 +132,9 @@ save file found by its file name and folder, so you can open a particular one (u
 **X** on the home screen opens the vault on its own, and **Y** in the vault sorts it (one box or every box) by
 Pokédex number, name, level or the game each Pokémon came from; the old order is backed up first.
 
+**Edit** starts with the **Nickname**: an on-screen keyboard (**A** types, **B** deletes, **Y** switches between
+ABC, abc and 123, **X** adds a space, **L** goes back to the species name, **Start** is done).
+
 **A** on a Pokémon also offers **Why isn't it legal?** (every problem PKHeX finds, in full) and **Remove** (from a save:
 written when you save, backed up first; from the vault: its files move to the vault's `released` folder). In
 **New Pokémon** the list is by National Dex number in generation groups (**L/R** jump a generation, **Y** sorts by
@@ -164,8 +167,8 @@ showing fewer rows at a time, **Layout** switches between the box grid and a lis
 | Game | View & copy to vault | Put into | Edit | Bag | New / Event Pokémon | Notes |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | FireRed, LeafGreen, Ruby, Sapphire, Emerald | ✓ | ✓ | ✓ | ✓ | ✓ | Living dex helper on the Mac |
-| Diamond, Pearl, Platinum, HeartGold, SoulSilver | ✓ | ✓ | ✓ | ✓ | – | Takes Gen 3 and Gen 4 Pokémon |
-| Black, White, Black 2, White 2 | ✓ | ✓ | ✓ | ✓ | – | Takes Gen 3, 4 and 5 Pokémon |
+| Diamond, Pearl, Platinum, HeartGold, SoulSilver | ✓ | ✓ | ✓ | ✓ | ✓ | Takes Gen 3 and Gen 4 Pokémon. Living dex helper on the Mac |
+| Black, White, Black 2, White 2 | ✓ | ✓ | ✓ | ✓ | ✓ | Takes Gen 3, 4 and 5 Pokémon. Living dex helper on the Mac |
 | CFRU hacks: Unbound, Radical Red, Odyssey… | ✓ | ✓ | ✓ | ✓\* | ✓ | Needs the hack's ROM. \*Bag found from the ROM: checked on Odyssey and Unbound |
 | pokeemerald-expansion hacks: Heart & Soul, Lazarus, Elite Redux… | ✓ | ✓ | ✓ | ✓\* | ✓ | Needs the hack's ROM. \*Checked on Lazarus |
 | Gen 1, 2, 6, 7, 8, 9 (Mac only) | ✓ | – | – | – | – | Read through PKHeX |
@@ -206,11 +209,12 @@ buttons, the screen size and saving worked. Confirmed devices move into the **Te
   only in that hack) can't move into an official game.
 * **Legality is advisory.** Boxkeeper uses PKHeX's legality check and flags doubtful Pokémon, but it won't stop
   you; edited Pokémon may not be legal for online play.
-* **DS games**: no living dex helper or event Pokémon yet, and TM lists aren't shown (those moves are listed under
-  "Every other move").
+* **DS games**: the living dex and New Pokémon use encounters from the save's own generation, so a few Pokémon
+  only catchable in older games (for example the legendary birds in Black 2 and White 2) are left out.
 * **ROM hacks**: party editing is limited to hacks where it has been checked; otherwise put the Pokémon in a box in
-  the game first. The Pokédex isn't updated when a Pokémon is put in.
-* **Handheld**: nicknames can't be typed yet. Saves on encrypted or cloud-only storage aren't found.
+  the game first. The Pokédex is marked when a Pokémon is put in for CFRU hacks whose Pokédex Boxkeeper can find
+  (checked on Unbound and Odyssey); pokeemerald-expansion hacks (Heart & Soul...) aren't updated yet.
+* **Handheld**: saves on encrypted or cloud-only storage aren't found.
 * **No online features**: nothing is sent anywhere except the update check, which asks GitHub for the latest
   release.
 

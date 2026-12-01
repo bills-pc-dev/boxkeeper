@@ -112,7 +112,7 @@ public sealed class IdMap
         if (species == 0)
             return [];
         if (_ds != null)
-            return [];   // DS TM lists aren't wired up yet: those moves show under "every other move"
+            return species > _ds.MaxSpeciesID ? [] : DsMachineMoves(species);
         if (_table?.RomMoves is { } rm && NativeSpecies(species) is { } nat && rm.TmMoves(nat) is { } own)
             return own.Select(MoveToPk).Where(v => v != 0).Distinct().ToList();
         if (_table != null || species > 386)
@@ -123,6 +123,44 @@ public sealed class IdMap
             if (pi.TMHM[i])
                 tms.Add(Tm3Moves[i]);
         return tms;
+    }
+
+    /// <summary>The DS game's own TMs and HMs this species can learn (HMs differ between DPPt and HGSS).</summary>
+    private List<ushort> DsMachineMoves(ushort species)
+    {
+        var tms = new List<ushort>();
+        switch (_ds!.Personal[species])
+        {
+            case PersonalInfo4 p4:
+            {
+                var tm = PersonalInfo4.MachineMovesTechnical;
+                for (int i = 0; i < tm.Length; i++)
+                    if (p4.GetIsLearnTM(i))
+                        tms.Add(tm[i]);
+                var hm = _ds is SAV4HGSS ? PersonalInfo4.MachineMovesHiddenHGSS : PersonalInfo4.MachineMovesHiddenDPPt;
+                for (int i = 0; i < hm.Length; i++)
+                    if (p4.GetIsLearnHM(i))
+                        tms.Add(hm[i]);
+                break;
+            }
+            case PersonalInfo5BW p5:
+            {
+                var mm = PersonalInfo5BW.MachineMoves;
+                for (int i = 0; i < mm.Length; i++)
+                    if (p5.GetIsLearnTM(i))
+                        tms.Add(mm[i]);
+                break;
+            }
+            case PersonalInfo5B2W2 p52:
+            {
+                var mm = PersonalInfo5BW.MachineMoves;
+                for (int i = 0; i < mm.Length; i++)
+                    if (p52.GetIsLearnTM(i))
+                        tms.Add(mm[i]);
+                break;
+            }
+        }
+        return tms.Distinct().ToList();
     }
 
     private static readonly ushort[] Tm3Moves =

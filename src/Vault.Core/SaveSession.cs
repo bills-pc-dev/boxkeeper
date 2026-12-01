@@ -145,7 +145,10 @@ public sealed class SaveSession
             throw new InvalidOperationException($"{Names.SpeciesName(species)} isn't in this game.");
         if (box < 0 || box >= View.Boxes.Count || View.Boxes[box].Slots[slot] != null)
             throw new InvalidOperationException($"Box {box + 1} slot {slot + 1} isn't free.");
-        var pk = MakeLegal(species, level, from) ?? MakeNew(species, level);
+        PKM pk = DsSav is { } ds
+            ? LivingDex.Legal(species, Target.Trainer, new LivingDexOptions { Level = LivingDexLevel.Fixed, FixedLevel = Math.Clamp(level, 1, 100) }, from, ds).Pk
+              ?? throw new InvalidOperationException($"PKHeX couldn't make a legal {Names.SpeciesName(species)} from any {(ds.Generation == 4 ? "Diamond to SoulSilver" : "Black or White")} encounter.")
+            : MakeLegal(species, level, from) ?? MakeNew(species, level);
         var preview = Target.Preview(pk, box, slot);
         var change = new Change("new", preview, box, slot, preview, null, pk.Clone());
         _changes.Add(change);
@@ -171,12 +174,14 @@ public sealed class SaveSession
         if (!IsRetailMap || species is 0 or > 386)
             return null;
         var e = LivingDex.Legal(species, Target.Trainer, new LivingDexOptions { Level = LivingDexLevel.Fixed, FixedLevel = Math.Clamp(level, 1, 100) }, from);
-        return e.Pk3;
+        return e.Pk as PK3;
     }
 
     /// <summary>The games New Pokémon can say it was caught in (this save's game first). Empty when legality can't be checked.</summary>
     public IReadOnlyList<(string Name, GameVersion Version)> LegalOrigins(ushort species)
     {
+        if (DsSav is { } ds)
+            return [];   // DS games: made from an encounter of the save's own generation, no choice needed
         if (!IsRetailMap || species is 0 or > 386)
             return [];
         var own = Target.Trainer.Version;
@@ -191,6 +196,9 @@ public sealed class SaveSession
     /// <summary>True for retail-numbered saves (FRLG/RSE and the ports that keep their layout), where PKHeX can check legality.</summary>
     public bool IsRetailMap => Target.Map == IdMap.Retail;
 
+    /// <summary>The PKHeX save behind a DS game (Diamond to White 2); null for GBA games.</summary>
+    internal SaveFile? DsSav => (Target as DsTarget)?.Sav;
+
     /// <summary>Stages every ready entry of a <see cref="LivingDex"/> plan. Returns how many went in.</summary>
     public int StageLivingDex(LivingDexPlan plan)
     {
@@ -201,9 +209,7 @@ public sealed class SaveSession
         {
             if (View.Boxes[e.Box].Slots[e.Slot] != null || IsPending(e.Box, e.Slot))
                 continue;
-            if (IsDs)
-                throw new InvalidOperationException("Living dexes for DS games aren't ready yet.");
-            var pk = new PK3(e.Pk3!.Data.ToArray());
+            var pk = e.Pk!.Clone();
             var preview = Target.Preview(pk, e.Box, e.Slot);
             if (preview.Species != e.Species || preview.IsEgg)
                 throw new InvalidOperationException($"{e.Name} didn't read back correctly, so the living dex stopped there (the ones before it are staged; Undo or Discard to drop them).");
@@ -223,9 +229,12 @@ public sealed class SaveSession
             throw new InvalidOperationException($"{Names.SpeciesName(gift.Species)} isn't in this game.");
         if (box < 0 || box >= View.Boxes.Count || View.Boxes[box].Slots[slot] != null)
             throw new InvalidOperationException($"Box {box + 1} slot {slot + 1} isn't free.");
-        var pk = gift.Make(Target.Trainer);
+        var pk = gift.Make(Target.Trainer, DsSav);
+        // A hack without the item it was given out holding (Odyssey has no Salac Berry): it comes without one.
+        if (pk.HeldItem != 0 && Target.Map != IdMap.Retail && Target.Map.NativeItem(ItemConverter.GetItemFuture3((ushort)pk.HeldItem)) == null)
+            pk.HeldItem = 0;
         var preview = Target.Preview(pk, box, slot);
-        if (preview.Species != gift.Species || preview.Tid != gift.Tid || preview.IsEgg)
+        if (preview.Species != gift.Species || preview.Tid != pk.TID16 || preview.IsEgg)
             throw new InvalidOperationException("The event Pokémon didn't read back correctly, so nothing was changed.");
         var change = new Change("event", preview, box, slot, preview, null, pk.Clone());
         _changes.Add(change);
@@ -243,7 +252,7 @@ public sealed class SaveSession
         return list;
     }
 
-    private bool CanMake(ushort n) => !IsDs && n is > 0 and <= Pokedex.NationalMax
+    private bool CanMake(ushort n) => DsSav is { } ds ? n > 0 && n <= ds.MaxSpeciesID : n is > 0 and <= Pokedex.NationalMax
         && (n <= 386 ? Target.Map == IdMap.Retail || Target.Map.NativeSpecies(n) != null
                      : Target.Map != IdMap.Retail && Target.Map.NativeSpecies(n) != null && Gen3Mon.Personal(n, 0) != null);
 
@@ -343,9 +352,15 @@ public sealed class SaveSession
             View.Boxes[box].Slots[slot] = m;
     }
 
-    public PutCheck Check(MonRecord m, int box, int slot) => SaveWriter.Writable(View, out _)
-        ? Target.Check(View, m, box, slot) ?? SaveWriter.Check(View, m, box, slot, Target.Map)
-        : SaveWriter.Check(View, m, box, slot, null);
+    public PutCheck Check(MonRecord m, int box, int slot)
+    {
+        if (!SaveWriter.Writable(View, out _))
+            return SaveWriter.Check(View, m, box, slot, null);
+        var c = Target.Check(View, m, box, slot) ?? SaveWriter.Check(View, m, box, slot, Target.Map);
+        if (Target is CfruTarget { Dex: not null })
+            c.Amber.RemoveAll(a => a.Contains("Pokédex isn't updated", StringComparison.Ordinal));   // it is, here
+        return c;
+    }
 
     /// <summary>Stages a Pokémon for box/slot (0-based). Nothing is written until <see cref="Commit"/>.</summary>
     public Change Stage(MonRecord m, int box, int slot, bool acceptAmber)

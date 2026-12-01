@@ -304,7 +304,8 @@ public sealed partial class MainWindow
             {
                 T("New Pokémon", 20, FontWeight.Black),
                 Wrap($"Made as if {_save!.Trainer} caught it: their name and ID, a Poké Ball, the moves it knows at that level, random nature and IVs. You can edit it next.", 12),
-                Wrap(choices.Count > 386 ? $"This game has {choices.Count} Pokémon to choose from, newer ones included. Those past #386 get the moves they learn in the newest games, where this game has them." : "Pokémon #1-386, the ones Generation 3 games have.", 12, Dim),
+                Wrap(_session.IsDs ? $"All {choices.Count} Pokémon this game has. Each is made from a real encounter in this generation's games, so it passes PKHeX's legality check (the level is raised if it can't legally be that low)."
+                    : choices.Count > 386 ? $"This game has {choices.Count} Pokémon to choose from, newer ones included. Those past #386 get the moves they learn in the newest games, where this game has them." : "Pokémon #1-386, the ones Generation 3 games have.", 12, Dim),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Field("Pokémon", species), Field("Level", level) } },
                 problems,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
@@ -325,7 +326,7 @@ public sealed partial class MainWindow
             Refresh();
             return;
         }
-        var gifts = Events.All;
+        var gifts = Events.For(_session!);
         var search = new TextBox { Watermark = "Search: Jirachi, Aura, 10th, Deoxys…", Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
         var list = new StackPanel { Spacing = 4 };
         var problems = new TextBlock { Foreground = Red, FontSize = 12, TextWrapping = TextWrapping.Wrap };
@@ -395,8 +396,8 @@ public sealed partial class MainWindow
             Children =
             {
                 T("Event Pokémon", 20, FontWeight.Black),
-                Wrap($"The real Generation 3 distributions ({gifts.Count}), made exactly as they were given out: their original trainer, ID, level and moves, so they count as genuine events. " +
-                     (_session.Map == IdMap.Retail ? "" : "This game is a hack, so it gets the same Pokémon but won't treat it as anything special."), 12),
+                Wrap($"The real {(_session.IsDs ? "Mystery Gift distributions this game could receive" : "Generation 3 distributions")} ({gifts.Count}), made exactly as they were given out: their original trainer, ID, level and moves, so they count as genuine events. " +
+                     (_session.Map == IdMap.Retail || _session.IsDs ? "" : "This game is a hack, so it gets the same Pokémon but won't treat it as anything special."), 12),
                 search,
                 new ScrollViewer { Content = list, Height = 420 },
                 problems,

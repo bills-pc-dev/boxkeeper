@@ -22,10 +22,11 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 ## Next
 
 - [x] Vault sorting, Mac and handheld vaults syncing by themselves, vault in a cloud folder (iCloud, Dropbox)
-- [ ] DS games: living dex helper and event Pokémon
-- [ ] DS games: TM lists in the move picker
-- [ ] Typing nicknames on the handheld
-- [ ] Pokédex updated when a Pokémon is put into a game
+- [x] DS games: living dex helper, legal New Pokémon and Mystery Gift event Pokémon
+- [x] DS games: TM lists in the move picker
+- [x] Typing nicknames on the handheld
+- [x] Pokédex updated when a Pokémon is put into a game (official games, and CFRU hacks such as Unbound and Odyssey)
+- [ ] Pokédex updates for pokeemerald-expansion hacks (Heart & Soul...)
 
 ## Later
 

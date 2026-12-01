@@ -17,8 +17,8 @@ public sealed record LivingDexOptions
 
 public enum LivingDexLevel { Lowest, Fixed }
 
-/// <summary>One species in a living dex plan: ready to stage (Pk3 set) or left out (Reason set).</summary>
-public sealed record LivingDexEntry(ushort Species, string Name, int Level, bool Shiny, bool Legal, PK3? Pk3, string? Reason)
+/// <summary>One species in a living dex plan: ready to stage (Pk set: a PK3, or the DS game's PK4/PK5) or left out (Reason set).</summary>
+public sealed record LivingDexEntry(ushort Species, string Name, int Level, bool Shiny, bool Legal, PKM? Pk, string? Reason)
 {
     public int Box { get; init; } = -1;
     public int Slot { get; init; } = -1;
@@ -31,8 +31,8 @@ public sealed class LivingDexPlan
     /// <summary>True when PKHeX checked every Pokémon (retail games); hacks can't be legality checked.</summary>
     public bool Checked { get; init; }
 
-    public IEnumerable<LivingDexEntry> Ready => Entries.Where(e => e.Pk3 != null && e.Box >= 0);
-    public IEnumerable<LivingDexEntry> LeftOut => Entries.Where(e => e.Pk3 == null || e.Box < 0);
+    public IEnumerable<LivingDexEntry> Ready => Entries.Where(e => e.Pk != null && e.Box >= 0);
+    public IEnumerable<LivingDexEntry> LeftOut => Entries.Where(e => e.Pk == null || e.Box < 0);
 
     /// <summary>The plain-language summary shown before anything is put in.</summary>
     public string Summary()
@@ -70,12 +70,13 @@ public static class LivingDex
         var have = options.OnlyMissing ? session.View.AllMons.Where(m => !m.IsEgg).Select(m => m.Species).ToHashSet() : [];
         var tr = session.Trainer;
         bool retail = session.IsRetailMap;
+        var ds = session.DsSav;
         var entries = new List<LivingDexEntry>();
         foreach (var sp in session.NewSpecies())
         {
             if (have.Contains(sp))
                 continue;
-            entries.Add(sp <= 386 && retail ? Legal(sp, tr, options) : HackMon(sp, session, options));
+            entries.Add(ds != null ? Legal(sp, tr, options, null, ds) : sp <= 386 && retail ? Legal(sp, tr, options) : HackMon(sp, session, options));
         }
 
         // Empty slots from FirstBox on, in order.
@@ -86,38 +87,49 @@ public static class LivingDex
                     free.Enqueue((b, s));
         for (int i = 0; i < entries.Count; i++)
         {
-            if (entries[i].Pk3 == null)
+            if (entries[i].Pk == null)
                 continue;
             entries[i] = free.TryDequeue(out var at) ? entries[i] with { Box = at.Box, Slot = at.Slot }
                 : entries[i] with { Reason = "no empty box slot left" };
         }
-        return new LivingDexPlan { Options = options, Entries = entries, Checked = retail };
+        return new LivingDexPlan { Options = options, Entries = entries, Checked = retail || ds != null };
     }
 
     private static string Name(ushort sp) => Names.SpeciesName(sp);
 
-    /// <summary>The lowest-level legal one from any Gen 3 encounter (the save's own game first).</summary>
-    internal static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o, GameVersion? from = null)
+    internal static readonly GameVersion[] Gen4Versions = [GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS];
+    internal static readonly GameVersion[] Gen5Versions = [GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2];
+
+    /// <summary>
+    /// The lowest-level legal one from any encounter of the save's generation (the save's own game first): Gen 3,
+    /// or with <paramref name="ds"/> the DS game's own generation (caught in Gen 4 games for a Gen 4 save, Gen 5 for Gen 5).
+    /// </summary>
+    internal static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o, GameVersion? from = null, SaveFile? ds = null)
     {
         if (from is { } only && only != GameVersion.Any)
         {
-            var there = Legal(sp, t, o, GameVersion.Any, [only]);
-            if (there.Pk3 != null)
+            var there = Legal(sp, t, o, ds, [only]);
+            if (there.Pk != null)
                 return there;
         }
-        return Legal(sp, t, o, GameVersion.Any, null);
+        return Legal(sp, t, o, ds, null);
     }
 
-    private static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o, GameVersion _, GameVersion[]? only)
+    private static LivingDexEntry Legal(ushort sp, TrainerInfo t, LivingDexOptions o, SaveFile? ds, GameVersion[]? only)
     {
-        var tr = new SimpleTrainerInfo(t.Version is GameVersion.Any or 0 ? GameVersion.FR : t.Version)
+        ITrainerInfo tr = ds ?? (ITrainerInfo)new SimpleTrainerInfo(t.Version is GameVersion.Any or 0 ? GameVersion.FR : t.Version)
         {
             OT = t.Ot, TID16 = t.Tid, SID16 = t.Sid, Gender = t.Gender,
             Language = t.Language is > 0 and <= 7 ? t.Language : (int)LanguageID.English,
         };
-        var versions = only ?? Gen3Versions.OrderBy(v => v == tr.Version ? 0 : 1).ToArray();
-        var blank = new PK3 { Species = sp };
-        PK3? best = null, bestEgg = null;
+        var all = ds == null ? Gen3Versions : ds.Generation == 4 ? Gen4Versions : Gen5Versions;
+        var own = ds?.Version ?? tr.Version;
+        var versions = only ?? all.OrderBy(v => v == own ? 0 : 1).ToArray();
+        PKM blank = ds?.BlankPKM ?? new PK3();
+        blank.Species = sp;
+        blank.Gender = (byte)(OnlyFemale(sp) ? 1 : 0);   // the encounter search goes by it
+        var want = blank.GetType();
+        PKM? best = null, bestEgg = null;
         int target = o.Level == LivingDexLevel.Fixed ? Math.Clamp(o.FixedLevel, 1, 100) : 1;
         string reason = "no legal encounter";
         foreach (var shiny in o.Shiny ? new[] { true, false } : [false])
@@ -132,7 +144,7 @@ public static class LivingDex
                     // Hatched ones have met level 0, which reads like a mistake: only use an egg when nothing else works.
                     bool egg = enc.IsEgg;
                     var cur = egg ? bestEgg : best;
-                    PK3? pk = Make(conv, tr, sp, shiny, target, cur?.CurrentLevel ?? 101);
+                    PKM? pk = Make(conv, tr, sp, shiny, target, cur?.CurrentLevel ?? 101, want);
                     if (pk == null)
                         continue;
                     if (cur == null || pk.CurrentLevel < cur.CurrentLevel)
@@ -153,14 +165,25 @@ public static class LivingDex
     }
 
     /// <summary>Wurmple's line: which one it evolves into depends on its PID, so most random ones won't do.</summary>
-    private static bool PidPicky(ushort sp) => sp is (ushort)Species.Silcoon or (ushort)Species.Beautifly or (ushort)Species.Cascoon or (ushort)Species.Dustox;
+    private static bool OnlyFemale(ushort sp) => sp is (ushort)Species.Wormadam or (ushort)Species.Vespiquen or (ushort)Species.Froslass;
 
-    private static PK3? Make(IEncounterConvertible conv, ITrainerInfo tr, ushort sp, bool shiny, int fromLevel, int belowLevel)
+    /// <summary>
+    /// Species whose evolution depends on the PID, IVs or gender of the one before (Wurmple's line, Tyrogue's,
+    /// Gallade, Froslass, Wormadam, Mothim, Vespiquen), so most random ones won't do: worth more tries.
+    /// </summary>
+    private static bool PidPicky(ushort sp) => sp is (ushort)Species.Silcoon or (ushort)Species.Beautifly or (ushort)Species.Cascoon or (ushort)Species.Dustox
+        or (ushort)Species.Hitmonlee or (ushort)Species.Hitmonchan or (ushort)Species.Hitmontop or (ushort)Species.Gallade or (ushort)Species.Froslass
+        or (ushort)Species.Wormadam or (ushort)Species.Mothim or (ushort)Species.Vespiquen;
+
+    private static PKM? Make(IEncounterConvertible conv, ITrainerInfo tr, ushort sp, bool shiny, int fromLevel, int belowLevel, Type want)
     {
-        PKM made;
-        try { made = conv.ConvertToPKM(tr, new EncounterCriteria { Shiny = shiny ? Shiny.Always : Shiny.Never }); }
+        PKM pk;
+        // Evolutions only one gender makes (Froslass, Gallade...): ask for that gender from the start.
+        var gender = OnlyFemale(sp) ? Gender.Female
+            : sp is (ushort)Species.Gallade or (ushort)Species.Mothim ? Gender.Male : Gender.Random;
+        try { pk = conv.ConvertToPKM(tr, new EncounterCriteria { Shiny = shiny ? Shiny.Always : Shiny.Never, Gender = gender }); }
         catch (Exception) { return null; }
-        if (made is not PK3 pk || (shiny && !pk.IsShiny))
+        if (pk.GetType() != want || (shiny && !pk.IsShiny))
             return null;
         if (pk.IsEgg)
             pk.ForceHatchPKM(tr); // baby Pokémon only come from eggs: hatched by this trainer
@@ -168,11 +191,14 @@ public static class LivingDex
         {
             pk.Species = sp;
             pk.ClearNickname();
+            // Gen 4 and 5 keep the ability itself, not which of the two it is: give the evolved one's.
+            if (pk.Format >= 4)
+                pk.RefreshAbility(pk.AbilityNumber == 4 ? 2 : pk.AbilityNumber >> 1);
         }
-        if (sp == (ushort)Species.Milotic)
+        if (sp == (ushort)Species.Milotic && pk is IContestStats cs)
         {
-            pk.ContestBeauty = 170; // Feebas evolves at 170 Beauty, which needs some Sheen from Pokéblocks
-            pk.ContestSheen = 255;
+            cs.ContestBeauty = 170; // Feebas evolves at 170 Beauty, which needs some Sheen from Pokéblocks
+            cs.ContestSheen = 255;
         }
         Span<ushort> moves = stackalloc ushort[4];
         for (int lv = Math.Max(fromLevel, pk.MetLevel); lv < belowLevel && lv <= 100; lv++)

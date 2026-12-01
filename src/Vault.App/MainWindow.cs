@@ -75,6 +75,8 @@ public sealed partial class MainWindow : Window
         // The Anbernic's share may be mounted after Boxkeeper opens: look again every half minute until it syncs once.
         Avalonia.Threading.DispatcherTimer.Run(() => { if (!_autoSynced) { AutoSync(); if (_autoSynced) Refresh(); } return !_autoSynced; },
             TimeSpan.FromSeconds(30));
+        // A vault in iCloud Drive or Dropbox may be changed by another Mac: pick that up when this window comes back.
+        Activated += (_, _) => { try { if (_dialog == null && _vault.Refresh()) Refresh(); } catch (Exception) { } };
     }
 
     private bool _autoSynced;

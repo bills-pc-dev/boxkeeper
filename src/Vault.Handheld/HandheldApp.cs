@@ -113,6 +113,8 @@ internal sealed partial class HandheldApp
         }
         if (_picker is { } pk)
             PressPicker(pk, b);
+        else if (_kbd is { } kb)
+            PressKeyboard(kb, b);
         else if (_evs is { } evs)
             PressEvs(evs, b);
         else if (_editor is { } ed)
@@ -271,7 +273,7 @@ internal sealed partial class HandheldApp
             string where = _box < 0 ? "the party" : _session!.View.Boxes[_box].Name;
             var opts = new List<(string, Action)>();
             if (!m.IsEgg)
-                opts.Add(("Edit (moves, level, nature, item, IVs, EVs)", OpenEditor));
+                opts.Add(("Edit (nickname, moves, level, nature, item, IVs, EVs)", OpenEditor));
             if (_session!.GetPk(_box < 0 ? SaveSession.Party : _box, _cursor) is { } pk)
                 foreach (var evo in TradeEvolution.Options(pk))
                     opts.Add(evo.Ready
@@ -611,6 +613,8 @@ internal sealed partial class HandheldApp
             DrawEditor(c, ed);
             if (_evs is { } evs)
                 DrawEvs(c, evs);
+            if (_kbd is { } kb)
+                DrawKeyboard(c, kb);
         }
         else if (_bag is { } bag)
             DrawBag(c, bag);
@@ -639,6 +643,7 @@ internal sealed partial class HandheldApp
     {
         Fill(c, 0, H - 30, W, 30, Panel);
         string hint = _picker is { } pk ? $"A choose   Up/Down move   Left/Right page   L/R {(pk.Current.Any(r => r.Header) ? "group" : "letter")}{(pk.Sorts != null ? "   Y sort" : "")}   B back"
+            : _kbd != null ? "A type   B delete   Y ABC/abc/123   X space   L no nickname   Start done"
             : _evs != null ? (_evs.Ivs ? "Left/Right ±1   L 0   R 31   Y all 31   A done" : "Left/Right ±4   L none   R 252   A done")
             : _editor != null ? "A choose   Left/Right change   Y clear move   Start done   B back"
             : _bag != null ? "Left/Right ±1   X/Y ±10   L/R pocket   Start save bag   B back"

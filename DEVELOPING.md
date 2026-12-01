@@ -49,6 +49,12 @@ dotnet run --project src/Vault.Cli -- copy  ~/saves/firered3ds.sav 3 12    # box
 dotnet run --project src/Vault.Cli -- vault
 ```
 
+Save round trip (does the game itself keep every kind of change?): `roundtrip prep SAVE [--rom ROM] [--from OTHER.sav]`
+edits, removes, makes New and Event Pokémon, puts Pokémon from another save and adds Rare Candies, all through the
+same code the apps use. Load the result in an emulator, save in the game, then `roundtrip compare PREPPED GAME-SAVED
+[--rom ROM]` checks every box slot, the party and the bag came back the same. Checked this way on FireRed, Odyssey
+and Unbound (mGBA's libretro core driven headless).
+
 For a CFRU hack, pass its ROM to name the hack's own species, moves and items:
 `vault boxes "Pokemon Unbound.sav" --rom ~/roms/unbound.gba`. Names are read from the
 ROM each time and never stored in this repository.

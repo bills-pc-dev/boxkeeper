@@ -127,8 +127,9 @@ public sealed class VaultStore
                 index.Boxes.Add(VaultBox.Empty($"VAULT {i + 1}"));
         }
         var v = new VaultStore(root, index);
-        if (!File.Exists(path))
+        if (!File.Exists(path) || v.Adopt() > 0)
             v.SaveIndex();
+        v._indexStamp = v.IndexStamp();
         return v;
     }
 
@@ -161,6 +162,7 @@ public sealed class VaultStore
     /// </summary>
     public (int Box, int Slot, string Uid) Add(MonRecord mon, bool allowSame = false)
     {
+        Refresh();
         if (!allowSame && FindSame(mon) is { } existing)
             throw new InvalidOperationException($"That Pokémon is already in the vault ({existing}).");
         Snapshot();
@@ -184,6 +186,11 @@ public sealed class VaultStore
     public MonRecord Remove(int box, int slot)
     {
         var uid = Index.Boxes[box].Slots[slot] ?? throw new InvalidOperationException("That vault slot is empty.");
+        // Another Mac sharing the folder may have moved things since: find the same Pokémon again.
+        if (Refresh())
+            (box, slot) = Occupied().Where(o => o.Uid == uid).Select(o => (o.Box, o.Slot)).FirstOrDefault((-1, -1));
+        if (box < 0)
+            throw new InvalidOperationException("That Pokémon was already taken out of the vault (on another device).");
         var mon = Get(uid);
         Snapshot();
         var released = Path.Combine(Root, "released");
@@ -210,6 +217,7 @@ public sealed class VaultStore
     /// </summary>
     public void Sort(VaultSort by, int? box = null)
     {
+        Refresh();
         var boxes = box is { } b ? new[] { b } : Enumerable.Range(0, Index.Boxes.Count).ToArray();
         var mons = boxes.SelectMany(i => Index.Boxes[i].Slots).OfType<string>().Select(uid => (Uid: uid, Mon: Get(uid))).ToList();
         IOrderedEnumerable<(string Uid, MonRecord Mon)> sorted = by switch
@@ -317,7 +325,72 @@ public sealed class VaultStore
         _snapshotted = true;
     }
 
-    private void SaveIndex() => AtomicFile.WriteAllText(IndexPath, JsonSerializer.Serialize(Index, Json));
+    private void SaveIndex()
+    {
+        AtomicFile.WriteAllText(IndexPath, JsonSerializer.Serialize(Index, Json));
+        _indexStamp = IndexStamp();
+    }
+
+    private (DateTime, long) _indexStamp;
+    private (DateTime, long) IndexStamp()
+    {
+        var f = new FileInfo(IndexPath);
+        return f.Exists ? (f.LastWriteTimeUtc, f.Length) : default;
+    }
+
+    /// <summary>
+    /// Re-reads vault.json if something else wrote it since (another Mac sharing the folder through iCloud or
+    /// Dropbox, or a sync), so a change here never writes over theirs. Pokémon whose files are in the vault but
+    /// that no box lists (two devices wrote vault.json at once, or a cloud conflict) are put back into free slots.
+    /// Returns true when the layout changed.
+    /// </summary>
+    public bool Refresh()
+    {
+        bool changed = false;
+        if (IndexStamp() != _indexStamp && File.Exists(IndexPath))
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<VaultIndex>(File.ReadAllText(IndexPath), Json) is { Version: <= FormatVersion } fresh)
+                {
+                    Index = fresh;
+                    changed = true;
+                }
+            }
+            catch (Exception e) when (e is IOException or JsonException)
+            {
+                // Half-written by a cloud client: keep what we have; the next refresh picks it up.
+            }
+            _indexStamp = IndexStamp();
+        }
+        if (Adopt() > 0)
+        {
+            SaveIndex();
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Puts Pokémon whose files are in mons/ but in no box into the first free slots. Returns how many.</summary>
+    private int Adopt()
+    {
+        if (!Directory.Exists(MonDir))
+            return 0;
+        var listed = Occupied().Select(o => o.Uid).ToHashSet(StringComparer.Ordinal);
+        int n = 0;
+        foreach (var f in Directory.GetFiles(MonDir, "*.json").OrderBy(File.GetLastWriteTimeUtc))
+        {
+            var uid = Path.GetFileNameWithoutExtension(f);
+            if (uid.Length != 32 || listed.Contains(uid))
+                continue;
+            var (b, sl) = FirstFree();
+            Index.Boxes[b].Slots[sl] = uid;
+            n++;
+        }
+        if (n > 0)
+            Log($"found {n} Pokémon in mons/ that no box listed (another device wrote the layout at the same time); put back into free slots");
+        return n;
+    }
 
     private void Log(string line) =>
         File.AppendAllText(Path.Combine(Root, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");

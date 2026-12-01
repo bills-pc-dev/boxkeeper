@@ -161,12 +161,14 @@ internal sealed partial class HandheldApp
         public int Nature { get; set; }
         public ushort Item { get; set; }
         public ushort[] Moves { get; set; } = new ushort[4];
+        public required string StartName { get; init; }
+        public string Name { get; set; } = "";
         public int Row { get; set; }
-        public bool Changed => Level != StartLevel || Nature != StartNature || Item != StartItem || Shiny != StartShiny || Friendship != StartFriendship || !Moves.SequenceEqual(StartMoves) || !Evs.SequenceEqual(StartEvs) || !Ivs.SequenceEqual(StartIvs);
+        public bool Changed => Name != StartName || Level != StartLevel || Nature != StartNature || Item != StartItem || Shiny != StartShiny || Friendship != StartFriendship || !Moves.SequenceEqual(StartMoves) || !Evs.SequenceEqual(StartEvs) || !Ivs.SequenceEqual(StartIvs);
     }
 
     private Editor? _editor;
-    private const int RowLevel = 0, RowNature = 1, RowShiny = 2, RowFriend = 3, RowItem = 4, RowIvs = 5, RowEvs = 6, RowMove = 7, RowDone = 11;
+    private const int RowName = 0, RowLevel = 1, RowNature = 2, RowShiny = 3, RowFriend = 4, RowItem = 5, RowIvs = 6, RowEvs = 7, RowMove = 8, RowDone = 12;
     /// <summary>EV order as MonEdit takes them.</summary>
     private static readonly string[] EvNames = ["HP", "Attack", "Defense", "Speed", "Sp. Atk", "Sp. Def"];
 
@@ -202,6 +204,7 @@ internal sealed partial class HandheldApp
         _editor = new Editor
         {
             Box = box, Slot = _cursor, Mon = m, Foreign = foreign,
+            StartName = m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName, Name = m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName,
             StartLevel = foreign ? m.Level : pk.CurrentLevel, StartNature = (int)pk.Nature, StartItem = item, StartMoves = moves,
             StartShiny = pk.IsShiny, Shiny = pk.IsShiny, StartFriendship = pk.CurrentFriendship, Friendship = pk.CurrentFriendship,
             Level = foreign ? m.Level : pk.CurrentLevel, Nature = (int)pk.Nature, Item = item, Moves = moves.ToArray(), StartEvs = evs, Evs = evs.ToArray(), StartIvs = ivs, Ivs = ivs.ToArray(),
@@ -232,6 +235,9 @@ internal sealed partial class HandheldApp
                 break;
             case Btn.A when e.Row == RowShiny && !e.Foreign:
                 e.Shiny = !e.Shiny;
+                break;
+            case Btn.A when e.Row == RowName:
+                _kbd = new Keyboard { E = e, Text = e.Name };
                 break;
             case Btn.A when e.Row is RowEvs or RowIvs:
                 _evs = new EvScreen { E = e, Ivs = e.Row == RowIvs };
@@ -265,6 +271,7 @@ internal sealed partial class HandheldApp
             return;
         }
         var edit = new MonEdit();
+        if (e.Name != e.StartName) edit.Nickname = e.Name;
         if (e.Level != e.StartLevel) edit.Level = e.Level;
         if (e.Nature != e.StartNature) edit.Nature = (Nature)e.Nature;
         if (e.Item != e.StartItem) edit.HeldItemPk = e.Item;
@@ -373,6 +380,7 @@ internal sealed partial class HandheldApp
         string lock_ = e.Foreign ? "  (can't change for this game's own Pokémon)" : "";
         var rows = new List<(string Label, string Value, string Sub)>
         {
+            ("Nickname", e.Name.Length > 0 && !string.Equals(e.Name, e.Mon.SpeciesName, StringComparison.OrdinalIgnoreCase) ? e.Name : $"{e.Mon.SpeciesName}  (no nickname)", "A to type"),
             ("Level", $"◀ {e.Level} ▶" + lock_, e.Foreign ? "" : "Left/Right ±1 · L/R ±10"),
             ("Nature", $"◀ {NatureLabel(e.Nature)} ▶" + lock_, ""),
             ("Shiny", (e.Shiny ? "★ Yes" : "No") + lock_, ""),
@@ -488,8 +496,7 @@ internal sealed partial class HandheldApp
             opts.Add(($"Save {s.Changes.Count} change{(s.Changes.Count == 1 ? "" : "s")} to the card", AskSave));
         opts.Add(("Bag", OpenBag));
         opts.Add(("New Pokémon…", NewPokemon));
-        if (!s.IsDs)
-            opts.Add(("Event Pokémon…", EventPokemon));
+        opts.Add(("Event Pokémon…", EventPokemon));
         if (s.Dirty)
             opts.Add(("Undo the last change", () => { var u = s.Undo(); _status = u == null ? "" : $"Undid: {u.Kind} {u.Mon.SpeciesName}."; }));
         opts.Add(("Close", () => { }));
@@ -572,9 +579,9 @@ internal sealed partial class HandheldApp
     {
         if (NewSlot("Event Pokémon") is not { } at)
             return;
-        var gifts = Events.All;
+        var gifts = Events.For(_session!);
         var rows = gifts.Select((g, i) => new PickRow(g.Title, g.Detail, (ushort)i)).ToList();
-        OpenPicker($"Event Pokémon ({gifts.Count} real distributions)", rows, 0, i =>
+        OpenPicker($"Event Pokémon ({gifts.Count} real distributions{(_session!.IsDs ? " for this game" : "")})", rows, 0, i =>
         {
             try { Placed(_session!.StageEvent(gifts[i], at.Box, at.Slot), gifts[i].Title); }
             catch (Exception e) { Ask("Couldn't make it", e.Message, ("OK", () => { })); }
