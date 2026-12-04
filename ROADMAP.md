@@ -18,6 +18,7 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [x] Full legality report (every problem PKHeX finds), removing Pokémon from a save or the vault
 - [x] New Pokémon made legal from a real encounter, in the game you choose; picker by number, generation or name
 - [x] Saves… screen on the Mac (every copy of a save, which is newest) and vault sync with a handheld
+- [x] 1.0 (4 Dec 2026): every write checked in the real games (FireRed, Emerald, Unbound, Odyssey saves edited, then loaded and saved again in an emulator with nothing lost); the major ROM hacks listed by name
 
 ## Next
 

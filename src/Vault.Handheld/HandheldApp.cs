@@ -782,7 +782,7 @@ internal sealed partial class HandheldApp
             my += 38;
             Label(c, mv.Name, x + 14, my - 14, 14, Text, bold: true, maxW: W - x - 40);
             MoveFacts? f = null;
-            try { f = map.Facts(map == IdMap.Retail ? mv.Move : map.MoveToPk(mv.Native)); } catch (Exception) { }
+            try { f = map.Facts(map == IdMap.Retail || map.IsDs ? mv.Move : map.MoveToPk(mv.Native)); } catch (Exception) { }
             Label(c, f?.Line ?? "", x + 14, my + 2, 11, Dim, maxW: W - x - 40);
         }
         int iy = H - 62;

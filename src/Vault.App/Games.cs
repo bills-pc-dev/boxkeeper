@@ -14,7 +14,7 @@ public sealed class GameEntry
     /// <summary>Reader to use instead of detecting (hacks that would otherwise pass as retail).</summary>
     public string? Reader => Id switch
     {
-        "odyssey" or "unbound" => GameId.Cfru,
+        "odyssey" or "unbound" or "radicalred" or "inflamedred" => GameId.Cfru,
         "unbound3ds" => GameId.Unbound3ds,
         "hns3ds" => GameId.HnS3ds,
         "firered3ds" => GameId.FireRed3ds,
@@ -102,9 +102,13 @@ public sealed class GameLibrary
         new() { Id = "hns3ds", Title = "Heart & Soul 3DS", Kind = "3DS port", Mascot = 250 },
         new() { Id = "swsh3ds", Title = "Sword & Shield 3DS", Kind = "3DS port", Mascot = 888 },
         new() { Id = "unbound3ds", Title = "Unbound 3DS", Kind = "3DS port", NeedsRom = true },
-        new() { Id = "odyssey", Title = "Pokémon Odyssey", Kind = "ROM hack", NeedsRom = true },
-        new() { Id = "hns-gba", Title = "Heart & Soul (GBA)", Kind = "ROM hack", Mascot = 155 },
-        new() { Id = "unbound", Title = "Pokémon Unbound", Kind = "ROM hack", NeedsRom = true },
+        .. Hacks.All.Select(h => new GameEntry
+        {
+            // Ids kept from before the list grew, so set-up games stay set up.
+            Id = h.Id == "hns" ? "hns-gba" : h.Id,
+            Title = h.Id == "hns" ? "Heart & Soul (GBA)" : h.Id is "odyssey" or "unbound" ? $"Pokémon {h.Title}" : h.Title,
+            Kind = "ROM hack", Mascot = h.Mascot, NeedsRom = h.NeedsRom,
+        }),
         new() { Id = "firered", Title = "FireRed", Kind = "GBA cartridge", Mascot = 6 },
         new() { Id = "leafgreen", Title = "LeafGreen", Kind = "GBA cartridge", Mascot = 3 },
         new() { Id = "emerald", Title = "Emerald", Kind = "GBA cartridge", Mascot = 384 },

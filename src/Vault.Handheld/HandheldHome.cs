@@ -53,7 +53,8 @@ internal sealed partial class HandheldApp
                 found.Add(game.Title!);
             ushort species = retail ? game.Species : f.View.Party.FirstOrDefault(m => !m.IsEgg)?.Species ?? f.View.AllMons.FirstOrDefault()?.Species ?? 0;
             string sub = gameCounts[id] > 1 ? $"{f.View.Trainer} · {Path.GetFileName(f.Path)}" : $"{f.View.Trainer} · {f.View.PlayTime} · {f.Where}";
-            tiles.Add(new HomeTile(retail ? game.Title! : f.Title, sub, species, retail ? game.Color : HackColor, f, ""));
+            var known = retail ? null : Hacks.ForFile(Path.GetFileName(f.Path));
+            tiles.Add(new HomeTile(retail ? game.Title! : known?.Title ?? f.Title, sub, species, retail ? game.Color : HackColor, f, ""));
         }
         foreach (var g in Supported.Where(g => !found.Contains(g.Title)))
             tiles.Add(new HomeTile(g.Title, "No save found", g.Species, g.Color, null,
@@ -61,9 +62,14 @@ internal sealed partial class HandheldApp
                 "and in PokeDaisy's saves folder. Play the game and save once in it, then choose Look again. " +
                 "Y on this screen lists every save file found, by name. " +
                 "To copy a save over from a computer (over Wi-Fi or with the SD card), see the README."));
-        tiles.Add(new HomeTile("ROM hacks", "Unbound, Odyssey, Heart & Soul…", 0, HackColor, null,
-            "CFRU hacks (Unbound, Radical Red, Odyssey…) and pokeemerald-expansion hacks (Heart & Soul, Lazarus…) work when " +
-            "the hack's ROM is in roms/gba with the same name as its save, e.g. \"Pokemon Odyssey.gba\" and \"Pokemon Odyssey.srm\"."));
+        // The major hacks: a tile each, grey until a save of it is found (matched by file name).
+        var hackSaves = (_saves ?? []).Where(f => Supported.All(g => !g.Ids.Contains(f.View.Game.ToLowerInvariant()))).ToList();
+        foreach (var h in Hacks.All.Where(h => !hackSaves.Any(f => h.Matches(Path.GetFileName(f.Path)))))
+            tiles.Add(new HomeTile(h.Title, "No save found", h.Mascot, HackColor, null,
+                $"{h.Title} is a {h.Base} hack on {h.Engine}{(h.Tested ? "" : " (should work, not checked by hand yet)")}. " +
+                "Boxkeeper finds its save in saves/gba or next to the game in roms/gba, and reads its own Pokémon, moves and items " +
+                $"from the hack's ROM in roms/gba with the same name as the save, e.g. \"Pokemon {h.Title}.gba\" and \"Pokemon {h.Title}.srm\". " +
+                "Other hacks on the same engines work too: their saves get a tile of their own when found."));
         return _home = tiles;
     }
 

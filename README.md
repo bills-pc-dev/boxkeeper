@@ -173,8 +173,25 @@ showing fewer rows at a time, **Layout** switches between the box grid and a lis
 | pokeemerald-expansion hacks: Heart & Soul, Lazarus, Elite Redux… | ✓ | ✓ | ✓ | ✓\* | ✓ | Needs the hack's ROM. \*Checked on Lazarus |
 | Gen 1, 2, 6, 7, 8, 9 (Mac only) | ✓ | – | – | – | – | Read through PKHeX |
 
-**Checked by hand**: Odyssey, Unbound, Heart & Soul 2.0.4 and Lazarus saves from an Analogue Pocket and an Anbernic.
-Other hacks on the same engines usually work; if one doesn't, please open an issue with the hack's name and version.
+### ROM hacks
+
+The major hacks on the two engines Boxkeeper reads (hacks with made-up Pokémon aren't included: their Pokémon
+couldn't go into any other game). Each gets its own entry in **Games** on the Mac and its own tile on the handheld.
+
+| Hack | Engine | Based on | Status |
+|---|---|---|---|
+| Radical Red | CFRU | FireRed | Should work, not checked by hand yet |
+| Unbound | CFRU | FireRed | **Checked**: saves from an Analogue Pocket, an EverDrive and an Anbernic, and the game itself loads and keeps every change |
+| Odyssey | CFRU | FireRed | **Checked**: as above, Pokédex included |
+| Inflamed Red | CFRU | FireRed | Should work, not checked by hand yet |
+| Heart & Soul | pokeemerald-expansion | Emerald | **Checked**: 2.0.4 saves from an Analogue Pocket and an Anbernic |
+| Elite Redux | pokeemerald-expansion | Emerald | Should work, not checked by hand yet |
+| Lazarus | pokeemerald-expansion | Emerald | **Checked** |
+| Emerald Imperium | pokeemerald-expansion | Emerald | Should work, not checked by hand yet |
+| Emerald Seaglass | pokeemerald-expansion | Emerald | Should work, not checked by hand yet |
+
+Other hacks on the same engines usually work too. If one doesn't, or you've checked one marked "should work", please
+open an issue with the hack's name and version.
 
 **Where the handheld looks for saves**: `saves/gba`, `saves/nds` (RetroArch, DraStic), `roms/gba`, `roms/nds`
 (next to the game) and PokeDaisy's saves folder. A hack's ROM is found next to the save or in `roms/gba`.

@@ -21,6 +21,9 @@ public sealed class IdMap
 
     public bool NationalIds => _table is { NationalIds: true };
 
+    /// <summary>A DS game's map: moves and species are their national numbers as they are.</summary>
+    public bool IsDs => _ds != null;
+
     /// <summary>A DS game (Gen 4 or 5): national ids, with that game's own moves, items and learnsets from PKHeX.</summary>
     private readonly SaveFile? _ds;
 
