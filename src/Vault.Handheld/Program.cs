@@ -36,7 +36,10 @@ internal static class Program
             roms.AddRange(SaveFinder.KnulliRomDirs);
         var vaultDir = Opt(args, "vault") ?? (Directory.Exists("/userdata") ? VaultStore.Renamed("/userdata/PokemonVault", "/userdata/Boxkeeper") : VaultStore.DefaultRoot);
         var assets = Path.Combine(AppContext.BaseDirectory, "assets");
-        var app = new HandheldApp(assets, VaultStore.Open(vaultDir), () => SaveFinder.Find(saves, roms));
+        var vaultStore = VaultStore.Open(vaultDir);
+        // Pokémon files from friends (.pk3/.pk4/.pk5/.bkmon) copied into the vault's Inbox folder go into the vault.
+        MonFile.ImportFolder(vaultStore, Path.Combine(vaultDir, "Inbox"));
+        var app = new HandheldApp(assets, vaultStore, () => SaveFinder.Find(saves, roms));
 
         // --ports-entry DIR: set up the Ports-menu entry as if the program were in DIR (for testing).
         if (Opt(args, "ports-entry") is { } pe)

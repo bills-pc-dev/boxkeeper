@@ -71,15 +71,69 @@ public sealed partial class MainWindow : Window
         dock.Children.Add(body);
         Content = new Grid { Children = { dock, _overlay } };
         AutoSync();
+        PhoneFolder();
+        TakeInbox();
         Refresh();
         // The Anbernic's share may be mounted after Boxkeeper opens: look again every half minute until it syncs once.
         Avalonia.Threading.DispatcherTimer.Run(() => { if (!_autoSynced) { AutoSync(); if (_autoSynced) Refresh(); } return !_autoSynced; },
             TimeSpan.FromSeconds(30));
         // A vault in iCloud Drive or Dropbox may be changed by another Mac: pick that up when this window comes back.
-        Activated += (_, _) => { try { if (_dialog == null && _vault.Refresh()) Refresh(); } catch (Exception) { } };
+        // Drop a save (or a hack's ROM) anywhere on the window to open it.
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+#pragma warning disable CS0618 // GetFiles is fine on Avalonia 11
+            if (e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath() is not { } path)
+#pragma warning restore CS0618
+                return;
+            if (MonFile.Looks(path))
+                ImportMonFile(path);
+            else if (_session is { Dirty: true })
+                _status = "Save or discard your changes before opening another file.";
+            else if (path.EndsWith(".gba", StringComparison.OrdinalIgnoreCase))
+                LoadRom(path);
+            else
+            {
+                _game = _games.ForSave(path);
+                LoadSave(path);
+            }
+            _dialog = null;
+            Refresh();
+        });
+        Activated += (_, _) => { try { if (_dialog == null && (_vault.Refresh() | TakeInbox())) Refresh(); } catch (Exception) { } };
     }
 
     private bool _autoSynced;
+
+    /// <summary>iCloud Drive › Boxkeeper Saves, made once so it shows in the iPhone's Files app for Delta and other emulators.</summary>
+    internal static string? PhoneFolderPath()
+    {
+        var icloud = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Mobile Documents", "com~apple~CloudDocs");
+        return Directory.Exists(icloud) ? Path.Combine(icloud, "Boxkeeper Saves") : null;
+    }
+
+    /// <summary>Pokémon files dropped into the vault's Inbox folder (by a friend, or from another device) go into the vault.</summary>
+    private bool TakeInbox()
+    {
+        try
+        {
+            int n = MonFile.ImportFolder(_vault, Path.Combine(_vault.Root, "Inbox"));
+            if (n > 0)
+                _status = $"{n} Pokémon from the vault's Inbox folder went into the vault.";
+            return n > 0;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static void PhoneFolder()
+    {
+        try
+        {
+            if (PhoneFolderPath() is { } dir && !Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+        }
+        catch (Exception) { }
+    }
 
     /// <summary>When the Anbernic's share is mounted, the two vaults are merged once by themselves (adds and removals).</summary>
     private void AutoSync()
@@ -305,17 +359,49 @@ public sealed partial class MainWindow : Window
 
     private Control GamesDialog()
     {
-        var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Width = 4 * 236 };
-        foreach (var g in _games.Games)
-            wrap.Children.Add(GameTile(g));
+        var groups = new StackPanel { Spacing = 6 };
+        void Section(string title, IEnumerable<GameEntry> games)
+        {
+            var list = games.ToList();
+            if (list.Count == 0)
+                return;
+            var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Width = 4 * 236 };
+            foreach (var g in list)
+                wrap.Children.Add(GameTile(g));
+            groups.Children.Add(T(title.ToUpperInvariant(), 11, FontWeight.Bold, Dim));
+            groups.Children.Add(wrap);
+        }
+        bool Found(GameEntry g) => g.SavePath != null && File.Exists(g.SavePath);
+        Section("Your games", _games.Games.Where(Found).OrderByDescending(g => g.LastOpened));
+        // Saves exported from an iPhone emulator (Delta…) into iCloud Drive › Boxkeeper Saves.
+        var phone = PhoneFolderPath() is { } pf && Directory.Exists(pf)
+            ? Directory.GetFiles(pf).Where(f => SavePatterns.Any(x => x != "*" && f.EndsWith(x[1..], StringComparison.OrdinalIgnoreCase)))
+                .Where(f => _games.ForSave(f) == null).OrderByDescending(File.GetLastWriteTime).Take(8).ToList()
+            : [];
+        if (phone.Count > 0)
+        {
+            var row = new WrapPanel { Orientation = Orientation.Horizontal, Width = 4 * 236 };
+            foreach (var f in phone)
+            {
+                var file = f;
+                var b = Btn(Path.GetFileNameWithoutExtension(file), () => { _dialog = null; _game = null; LoadSave(file); Refresh(); }, Cell);
+                b.Margin = new Thickness(0, 0, 8, 8);
+                row.Children.Add(b);
+            }
+            groups.Children.Add(T("FROM YOUR IPHONE (ICLOUD DRIVE › BOXKEEPER SAVES)", 11, FontWeight.Bold, Dim));
+            groups.Children.Add(row);
+        }
+        foreach (var kind in GameLibrary.Sections)
+            Section(GameLibrary.SectionTitle(kind), _games.Games.Where(g => g.Kind == kind && !Found(g)));
         var s = new StackPanel
         {
             Spacing = 12,
             Children =
             {
                 T("Games", 22, FontWeight.Black),
-                Wrap("Click a game to open it. The first time, show the vault where its save is; it remembers after that.", 13),
-                wrap,
+                Wrap("Click a game to open it. The first time, show Boxkeeper where its save is; it remembers after that. " +
+                     "You can also drag a save file onto the window.", 13),
+                groups,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
                     Children = { Btn("Other save file…", () => { _dialog = null; PickSave(); }, Cell), Btn("Close", CloseDialog, Cell) } },
             },
@@ -340,7 +426,6 @@ public sealed partial class MainWindow : Window
             Children =
             {
                 new TextBlock { Text = g.Title, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Text, TextWrapping = TextWrapping.Wrap },
-                T(g.Kind, 11, FontWeight.Normal, Dim),
                 T(known ? Path.GetFileName(g.SavePath!) : "Locate save…", 11, FontWeight.SemiBold, known ? Green : Amber),
             },
         };
@@ -774,7 +859,9 @@ public sealed partial class MainWindow : Window
             buttons.Children.Add(Btn("Saves…", () => ShowSaves(), Hex("#1F8A5B")));
             if (Anbernic.Mounted() != null)
                 buttons.Children.Add(Btn("Anbernic…", ShowAnbernic, Hex("#7A3FD1")));
-            buttons.Children.Add(Btn("Hack ROM…", PickRom, Cell));
+            // Only a hack's save needs its ROM (and Games remembers it per game).
+            if (_save != null && (_save.Game is GameId.Cfru or GameId.Unbound3ds || _save.Game.EndsWith("-expansion", StringComparison.Ordinal)))
+                buttons.Children.Add(Btn(_table != null ? "Hack ROM ✓" : "Hack ROM…", PickRom, Cell));
             if (_session != null)
                 buttons.Children.Add(Btn("Backups…", ShowBackups, Cell));
             if (_session != null && Bag.Supported(_session, out _))
@@ -792,6 +879,27 @@ public sealed partial class MainWindow : Window
         status.Margin = new Thickness(22, 0, 20, 10);
         return new StackPanel { Children = { row, SyncStrip(), status } };
     }
+
+    /// <summary>A folder as people know it: ~/Boxkeeper, or "iCloud Drive › Boxkeeper Saves".</summary>
+    internal static string Friendly(string path)
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var icloud = Path.Combine(home, "Library", "Mobile Documents", "com~apple~CloudDocs");
+        if (path.StartsWith(icloud, StringComparison.Ordinal))
+            return "iCloud Drive" + path[icloud.Length..].Replace("/", " › ");
+        return path.StartsWith(home, StringComparison.Ordinal) && home.Length > 1 ? "~" + path[home.Length..] : path;
+    }
+
+    private static Control Step(string n, string title, string text) => new DockPanel
+    {
+        Children =
+        {
+            new Border { [DockPanel.DockProperty] = Dock.Left, Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Accent,
+                Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top,
+                Child = new TextBlock { Text = n, FontWeight = FontWeight.Black, Foreground = Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } },
+            new StackPanel { Spacing = 2, Children = { T(title, 14, FontWeight.Bold), Wrap(text, 12) } },
+        },
+    };
 
     private static Button Btn(string text, Action onClick, IBrush background, bool enabled = true)
     {
@@ -814,13 +922,29 @@ public sealed partial class MainWindow : Window
         {
             stack.Children.Add(Card(new StackPanel
             {
-                Spacing = 10,
+                Spacing = 12,
                 Children =
                 {
-                    T("No game open", 18, FontWeight.Bold),
-                    Wrap("Pick a game and show the vault where its save is (a cartridge dump, Analogue Pocket, EverDrive or emulator). " +
-                         "It remembers it after that. ROM hacks also want their ROM, to name their own Pokémon and moves."),
-                    Btn("Games", ShowGames, Accent),
+                    T("Welcome to Boxkeeper", 20, FontWeight.Black),
+                    Step("1", "Open a save", "Choose Games, or drag a save file onto this window. Boxkeeper remembers where it is after that."),
+                    Step("2", "Move your Pokémon", "Copy any Pokémon into the vault on the right, then put it into another game. " +
+                         "Edit, add legal Pokémon and events, or fill a living dex."),
+                    Step("3", "Save", "Nothing changes until you press Save, and the old save is backed up first."),
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
+                        Children = { Btn("Games", ShowGames, Accent), Btn("Other save file…", PickSave, Cell) } },
+                },
+            }, pad: 20));
+            stack.Children.Add(Card(new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    T("Where's my save?", 15, FontWeight.Bold),
+                    Wrap("Analogue Pocket: Saves/gba/common on its SD card.  EverDrive: the SAVE folder.  " +
+                         "Anbernic (Knulli): saves/gba, or choose Anbernic… when its share is connected.  " +
+                         "Mac emulators: OpenEmu (File › Show in Finder on a save state) or mGBA (next to the ROM).", 12),
+                    Wrap("iPhone (Delta): touch and hold the game, Export Save File, and save it to iCloud Drive › Boxkeeper Saves. " +
+                         "Open it here, save, then in Delta choose Import Save File. See Saves… to keep every copy in step.", 12),
                 },
             }, pad: 20));
             return stack;
@@ -875,7 +999,7 @@ public sealed partial class MainWindow : Window
         };
         if (total > 1)
             stack.Children.Add(sort);
-        stack.Children.Add(Wrap($"Kept in {_vault.Root}. Every change is backed up first.", 11));
+        stack.Children.Add(Wrap($"Kept in {Friendly(_vault.Root)}. Every change is backed up first.", 11));
         stack.Children.Add(Btn("Vault folder… (share it through iCloud or Dropbox)", ShowVaultFolder, Cell));
         return stack;
     }
@@ -1162,6 +1286,8 @@ public sealed partial class MainWindow : Window
         else if (_save != null)
             actions.Children.Add(Btn("◀  Put in save", AskPut, Accent));
         actions.Children.Add(Btn("Edit…", EditSelected, Cell));
+        if (!staged && !m.IsEgg)
+            actions.Children.Add(Btn("Share…", () => ShowShare(m), Cell));
         if (!staged && (_selectedInVault || SelectedIndex() is ({ } bx, _) && bx > 0))
             actions.Children.Add(_confirmRemove == m
                 ? Btn("Click again to remove", RemoveSelected, Red)

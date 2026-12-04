@@ -160,7 +160,28 @@ showing fewer rows at a time, **Layout** switches between the box grid and a lis
 5. **Saves…** shows every copy of a game's save (this Mac, a 3DS, an Analogue Pocket or EverDrive card, an
    Anbernic) and which is newest. The Mac and handheld vaults **sync by themselves** whenever the handheld's share is mounted on the Mac (over Wi-Fi in Finder) and Boxkeeper isn't open on the handheld: Pokémon added on either side are copied across, and ones removed on either side are removed on the other. **Anbernic…** does the same by hand. **Vault folder…** (under the vault) moves the Mac's vault into iCloud Drive, Dropbox or any folder, so every Mac using that folder shares one vault; the handheld still syncs through the Mac.
 
+6. **Playing one save on several devices:** play anywhere, then open **Saves…** and press **Bring older copies up to
+   date**. The newest copy (by play time inside the save) goes to every older one, each backed up first. Copies
+   played separately since are left for you to choose.
+7. **Share…** on any Pokémon saves it as a file for a friend (.pk3/.pk4/.pk5, which PKHeX and PKSM read too, or
+   .bkmon for ROM hack Pokémon) and shows its Showdown text. Drag a Pokémon file onto the window, or drop it in the
+   vault's `Inbox` folder, and it goes into the vault. On the handheld: vault Pokémon › **Share as a file** writes to
+   `Boxkeeper/Shared`, and files copied into `Boxkeeper/Inbox` are taken in when Boxkeeper starts.
+
+You can also drag a save file (or a hack's ROM) onto the window to open it.
+
 <p align="center"><img src="docs/mac-edit.png" alt="Editor" width="49%"> <img src="docs/mac-bag.png" alt="Bag editor" width="49%"></p>
+
+### Playing on an iPhone (Delta and other emulators)
+
+Boxkeeper makes a folder called **Boxkeeper Saves** in iCloud Drive. With Delta:
+
+1. In Delta, touch and hold the game › **Export Save File**, and save it into iCloud Drive › Boxkeeper Saves.
+2. On the Mac, open **Games**: the save is listed under *From your iPhone*. Edit it, move Pokémon, then **Save**.
+3. Back in Delta, touch and hold the game › **Import Save File**, and pick the same file.
+
+To keep the iPhone in step with your other devices, add the file in **Saves…** as *iPhone (iCloud Drive)*. Other
+iPhone emulators that save into Files (RetroArch, Provenance) work the same way.
 
 ## Supported games
 

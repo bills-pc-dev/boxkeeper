@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         ("Anbernic PokeDaisy", "card", null, "/Volumes/share/roms/ports/pokedaisy/saves/"),
         ("Analogue Pocket", "card", null, "/Volumes/POCKET/Saves/gba/common/"),
         ("EverDrive", "card", null, "/Volumes/EVERDRIVE/GBASYS/save/"),
+        ("iPhone (iCloud Drive)", "card", null, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Mobile Documents", "com~apple~CloudDocs", "Boxkeeper Saves") + "/"),
     ];
 
     public void ShowSaves(string? gameId = null, bool scanNow = false)
@@ -97,6 +98,31 @@ public sealed partial class MainWindow
         if (places.Count == 0)
             list.Children.Add(Wrap("No places yet. Add the devices you play this game on below.", 12, Dim));
 
+        // One press for the usual case: every older copy gets the newest (copies played separately are left for a person to decide).
+        var older = newest == null ? [] : _scan!.Where(c => c.State == CopyState.Older).ToList();
+        var syncAll = Btn(older.Count == 0 ? "All up to date" : $"Bring {older.Count} older {(older.Count == 1 ? "copy" : "copies")} up to date", () =>
+        {
+            int done = 0;
+            var errors = new List<string>();
+            foreach (var c in older)
+                try
+                {
+                    SaveTracker.ContinueOn(newest!, c.Place, _vault.Backups, g.Id);
+                    if (c.Place.Kind == "mac")
+                        ReopenIfOpen(c.Place.Path);
+                    _scan = _scan!.Select(x => x.Place == c.Place ? x with { Bytes = newest!.Bytes, Facts = newest.Facts, State = CopyState.SameAsNewest, Note = "Same as the newest." } : x).ToList();
+                    done++;
+                }
+                catch (Exception e)
+                {
+                    errors.Add($"{c.Place.Name}: {e.Message}");
+                }
+            _games.Save();
+            _dialog = SavesDialog(g);
+            Refresh();
+            _status = $"{done} {(done == 1 ? "copy" : "copies")} brought up to date (old ones backed up)." + (errors.Count > 0 ? " " + string.Join(" ", errors) : "");
+        }, Hex("#1F8A5B"), older.Count > 0);
+
         var content = DialogFrame(Hex("#1F8A5B"), new ScrollViewer
         {
             MaxHeight = 820,
@@ -107,11 +133,11 @@ public sealed partial class MainWindow
                 Children =
                 {
                     new DockPanel { Children = { T("Saves", 20, FontWeight.Black), new Border { Width = 16 }, picker } },
-                    Wrap("Every copy of this game's save on your devices. 3DS port saves and GBA saves (emulators, Pocket, EverDrive, Anbernic) are different inside, so track them under their own game: FireRed 3DS for the 3DS, FireRed for the rest. The newest is the one with the most play time in the save itself, since file dates change when files are copied. \"Continue here\" copies the newest to that device: what was there is backed up first, and the copy has to read back the same.", 12),
+                    Wrap("Every copy of this game's save on your devices. 3DS port saves and GBA saves (emulators, Pocket, EverDrive, Anbernic) are different inside, so track them under their own game: FireRed 3DS for the 3DS, FireRed for the rest. The newest is the one with the most play time in the save itself, since file dates change when files are copied. \"Continue here\" copies the newest to that device: what was there is backed up first, and the copy has to read back the same. Play on any device, then come here and bring the others up to date. For an iPhone emulator such as Delta, export the save into iCloud Drive › Boxkeeper Saves, add it here as \"iPhone\", and import it back into Delta after.", 12),
                     list,
                     status,
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
-                        Children = { Btn("Close", CloseDialog, Cell), check } },
+                        Children = { Btn("Close", CloseDialog, Cell), check, syncAll } },
                     AddPlace(g),
                 },
             },

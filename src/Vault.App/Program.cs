@@ -51,6 +51,8 @@ public static class Program
             w.ShowSaves(savesGame, scanNow: args.Contains("--screenshot"));
         if (args.Contains("--vault-folder"))
             w.ShowVaultFolder();
+        if (args.Contains("--share"))
+            w.ShareSelected();
         if (args.Contains("--bag"))
             w.ShowBag();
         if (args.Contains("--livingdex"))
@@ -106,7 +108,7 @@ public static class Program
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
 
-    private static readonly string[] Flags = ["--games", "--backups", "--ask-put", "--stage-put", "--edit", "--new", "--events", "--livingdex", "--bag", "--vault-folder"];
+    private static readonly string[] Flags = ["--games", "--backups", "--ask-put", "--stage-put", "--edit", "--new", "--events", "--livingdex", "--bag", "--vault-folder", "--share"];
 
     private static string? Positional(string[] a)
     {

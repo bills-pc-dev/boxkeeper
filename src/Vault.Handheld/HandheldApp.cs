@@ -294,6 +294,7 @@ internal sealed partial class HandheldApp
             var vopts = new List<(string, Action)>();
             if (LegalityOf(m) is (false, _))
                 vopts.Add(("Why isn't it legal? (full report)", () => LegalityReport(m)));
+            vopts.Add(("Share as a file (vault's Shared folder)", () => ShareMon(m)));
             vopts.Add(("Remove from the vault", () => RemoveFromVault(m)));
             vopts.Add(("Cancel", () => { }));
             string note = _session == null || _current == null ? "Open a save first (B, then pick one) to put this Pokémon into it."
@@ -322,6 +323,7 @@ internal sealed partial class HandheldApp
         };
         if (LegalityOf(m) is (false, _))
             put.Add(("Why isn't it legal? (full report)", () => LegalityReport(m)));
+        put.Add(("Share as a file (vault's Shared folder)", () => ShareMon(m)));
         put.Add(("Remove from the vault", () => RemoveFromVault(m)));
         put.Add(("Cancel", () => { }));
         Ask($"Put {m} into {_current.Title}?", body, put.ToArray());
@@ -941,5 +943,19 @@ internal sealed partial class HandheldApp
                 lines.Add(line);
         }
         return lines;
+    }
+
+    /// <summary>Writes the Pokémon to Boxkeeper/Shared as a .pk3/.pk4/.pk5 (or .bkmon) to send to a friend.</summary>
+    private void ShareMon(MonRecord m)
+    {
+        try
+        {
+            var file = MonFile.Write(m, Path.Combine(_vault.Root, "Shared"));
+            _status = $"Saved {Path.GetFileName(file)} in {ShortDir(file)}. A friend copies it into their Boxkeeper/Inbox.";
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _status = "Couldn't share it: " + e.Message;
+        }
     }
 }

@@ -114,7 +114,23 @@ public sealed class GameLibrary
         new() { Id = "emerald", Title = "Emerald", Kind = "GBA cartridge", Mascot = 384 },
         new() { Id = "ruby", Title = "Ruby", Kind = "GBA cartridge", Mascot = 383 },
         new() { Id = "sapphire", Title = "Sapphire", Kind = "GBA cartridge", Mascot = 382 },
+        new() { Id = "diamond", Title = "Diamond", Kind = "DS cartridge", Mascot = 483 },
+        new() { Id = "pearl", Title = "Pearl", Kind = "DS cartridge", Mascot = 484 },
+        new() { Id = "platinum", Title = "Platinum", Kind = "DS cartridge", Mascot = 487 },
+        new() { Id = "heartgold", Title = "HeartGold", Kind = "DS cartridge", Mascot = 250 },
+        new() { Id = "soulsilver", Title = "SoulSilver", Kind = "DS cartridge", Mascot = 249 },
+        new() { Id = "black", Title = "Black", Kind = "DS cartridge", Mascot = 643 },
+        new() { Id = "white", Title = "White", Kind = "DS cartridge", Mascot = 644 },
+        new() { Id = "black2", Title = "Black 2", Kind = "DS cartridge", Mascot = 646 },
+        new() { Id = "white2", Title = "White 2", Kind = "DS cartridge", Mascot = 646 },
     ];
+
+    /// <summary>The Games window's sections, in order.</summary>
+    public static readonly string[] Sections = ["GBA cartridge", "DS cartridge", "ROM hack", "3DS port"];
+    public static string SectionTitle(string kind) => kind switch
+    {
+        "GBA cartridge" => "GBA games", "DS cartridge" => "DS games", "ROM hack" => "ROM hacks", "3DS port" => "3DS ports", _ => kind,
+    };
 
     public GameEntry? LastOpened => Games.Where(g => g.LastOpened != null && g.SavePath != null).MaxBy(g => g.LastOpened);
 

@@ -27,6 +27,8 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [x] DS games: TM lists in the move picker
 - [x] Typing nicknames on the handheld
 - [x] Pokédex updated when a Pokémon is put into a game (official games, and CFRU hacks such as Unbound and Odyssey)
+- [x] Saves played on several devices brought up to date in one press; iPhone emulators (Delta) through iCloud Drive
+- [x] Sharing a Pokémon as a file (.pk3/.pk4/.pk5 or .bkmon) and as Showdown text; Inbox folder for files from friends
 - [ ] Pokédex updates for pokeemerald-expansion hacks (Heart & Soul...)
 
 ## Later
