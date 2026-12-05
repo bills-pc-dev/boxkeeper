@@ -33,7 +33,11 @@ Supports the following:
 
 ## Download
 
-Get the latest from **[Releases](../../releases/latest)**:
+**On an iPhone, iPad or any computer, nothing to install:** open **[bills-pc-dev.github.io/boxkeeper](https://bills-pc-dev.github.io/boxkeeper/)**
+in Safari (or any browser). It's the same Boxkeeper, running entirely in the browser: saves never leave your device.
+See [Playing on an iPhone](#playing-on-an-iphone-delta-and-other-emulators).
+
+For the Mac app and handhelds, get the latest from **[Releases](../../releases/latest)**:
 
 | File | For |
 |---|---|
@@ -179,6 +183,12 @@ Boxkeeper makes a folder called **Boxkeeper Saves** in iCloud Drive. With Delta:
 1. In Delta, touch and hold the game › **Export Save File**, and save it into iCloud Drive › Boxkeeper Saves.
 2. On the Mac, open **Games**: the save is listed under *From your iPhone*. Edit it, move Pokémon, then **Save**.
 3. Back in Delta, touch and hold the game › **Import Save File**, and pick the same file.
+
+**No Mac?** Use the web version on the phone itself: open [bills-pc-dev.github.io/boxkeeper](https://bills-pc-dev.github.io/boxkeeper/)
+in Safari (Share › Add to Home Screen makes it an app icon), export the save from Delta to Files, **Open save**, make
+your changes, **Save**, then **Save to Files** and import it back into Delta. Moving, editing, New Pokémon, living
+dex and sharing all work there; the web vault is kept in Safari on that phone. A living dex takes about a minute
+on a phone.
 
 To keep the iPhone in step with your other devices, add the file in **Saves…** as *iPhone (iCloud Drive)*. Other
 iPhone emulators that save into Files (RetroArch, Provenance) work the same way.

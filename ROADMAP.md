@@ -29,6 +29,7 @@ What's done, what's next, and what's further off. Ideas and bug reports are welc
 - [x] Pokédex updated when a Pokémon is put into a game (official games, and CFRU hacks such as Unbound and Odyssey)
 - [x] Saves played on several devices brought up to date in one press; iPhone emulators (Delta) through iCloud Drive
 - [x] Sharing a Pokémon as a file (.pk3/.pk4/.pk5 or .bkmon) and as Showdown text; Inbox folder for files from friends
+- [x] Web version for iPhone and any browser (GitHub Pages), same core, saves stay on the device
 - [ ] Pokédex updates for pokeemerald-expansion hacks (Heart & Soul...)
 
 ## Later

@@ -1,0 +1,803 @@
+﻿@page "/"
+@using PKHeX.Core
+@using Vault.Core
+@inject WebState S
+@inject IJSRuntime JS
+
+<PageTitle>Boxkeeper</PageTitle>
+
+<InputFile id="pick-save" class="hidden-input" OnChange="OnSave" />
+<InputFile id="pick-rom" class="hidden-input" OnChange="OnRom" accept=".gba" />
+<InputFile id="pick-mon" class="hidden-input" OnChange="OnMonFiles" multiple />
+
+@if (!_ready)
+{
+    <div class="boot"><img src="icon-192.png" alt="" width="96" height="96" /><div class="boot-title">Boxkeeper</div><div class="boot-note">Opening your vault…</div></div>
+    return;
+}
+
+<div class="app @(_selected != null ? "has-sheet" : "")">
+    <header class="top">
+        <div class="brand"><img src="icon-192.png" alt="" /><span>BOXKEEPER</span></div>
+        <div class="top-actions">
+            @if (Ses != null)
+            {
+                <span class="chip strong">@S.GameTitle</span>
+            }
+            <button class="btn accent" @onclick='() => Pick("pick-save")'>@(Ses == null ? "Open save" : "Open another")</button>
+        </div>
+    </header>
+
+    @if (Ses != null)
+    {
+        <div class="savebar">
+            <div class="facts">
+                <span>@Ses.View.Trainer · ID @Ses.View.Tid.ToString("00000") · @Ses.View.PlayTime</span>
+                <span class="dim">@S.SaveName</span>
+                @if (!Ses.View.ChecksumsOk)
+                {
+                    <span class="chip red">checksum problem</span>
+                }
+            </div>
+            @if (Ses.Dirty)
+            {
+                <div class="changes">
+                    <span class="chip amber">@(Ses.Changes.Count == 1 ? "1 change" : $"{Ses.Changes.Count} changes")</span>
+                    <button class="btn" @onclick="Undo">Undo</button>
+                    <button class="btn" @onclick="Discard">Discard</button>
+                    <button class="btn green" @onclick="Commit">Save</button>
+                </div>
+            }
+            else if (S.Unsent)
+            {
+                <div class="changes handback">
+                    <span>Saved. Now put it back in your emulator:</span>
+                    <button class="btn green" @onclick="HandBack">Save to Files…</button>
+                    <button class="btn" @onclick="Download">Download</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_putting != null)
+    {
+        <div class="banner">
+            Tap an empty slot in the save for <b>@_putting</b>.
+            <button class="btn small green" @onclick="PutFirstEmpty">First empty slot</button>
+            <button class="btn small" @onclick="() => { _putting = null; }">Cancel</button>
+        </div>
+    }
+
+    @if (Ses != null)
+    {
+        <nav class="tabs">
+            <button class="@(_tab == "save" ? "on" : "")" @onclick='() => _tab = "save"'>Save <small>@Ses.View.Boxes.Sum(b => b.Count)</small></button>
+            <button class="@(_tab == "vault" ? "on" : "")" @onclick='() => _tab = "vault"'>Vault <small>@S.Vault.Occupied().Count()</small></button>
+        </nav>
+    }
+
+    <main class="panels">
+        @if (Ses == null)
+        {
+            <section class="panel welcome">
+                <h1>Your Pokémon, in your pocket</h1>
+                <p class="lead">Boxkeeper opens your GBA and DS Pokémon saves from emulators like Delta, keeps your Pokémon in a vault, and moves them between games. It runs entirely in this browser: your saves never leave your device.</p>
+                <ol class="steps">
+                    <li><b>Export your save.</b> In Delta, touch and hold the game, choose <i>Export Save File</i> and save it to Files.</li>
+                    <li><b>Open it here.</b> Move Pokémon to and from the vault, edit them, add legal Pokémon, fill a living dex.</li>
+                    <li><b>Put it back.</b> Press Save, then <i>Save to Files</i>. In Delta, touch and hold the game and choose <i>Import Save File</i>.</li>
+                </ol>
+                <button class="btn accent big" @onclick='() => Pick("pick-save")'>Open a save</button>
+                <p class="dim small">Works with FireRed, LeafGreen, Ruby, Sapphire, Emerald, Diamond to White 2, and ROM hacks such as Radical Red, Unbound, Odyssey, Heart &amp; Soul and Lazarus. Keep a copy of your save until you've checked it in the game. Add Boxkeeper to your Home Screen (Share › Add to Home Screen) to open it like an app.</p>
+            </section>
+        }
+        else
+        {
+            <section class="panel @(_tab == "save" ? "" : "phone-hide")">
+                @if (Ses.View.Party.Count > 0)
+                {
+                    <div class="section-title">PARTY <span>@Ses.View.Party.Count/6</span></div>
+                    <div class="grid party">
+                        @for (int i = 0; i < 6; i++)
+                        {
+                            var slot = i;
+                            var m = i < Ses.View.Party.Count ? Ses.View.Party[i] : null;
+                            @Cell(m, IsSel(Where.Party, -1, slot), Ses.IsPending(-1, slot), () => TapSave(-1, slot, m))
+                        }
+                    </div>
+                }
+                @if (Ses.View.Boxes.Count > 0)
+                {
+                    var box = Ses.View.Boxes[_saveBox];
+                    <div class="boxnav">
+                        <button class="arrow" @onclick="() => _saveBox = (_saveBox + Ses.View.Boxes.Count - 1) % Ses.View.Boxes.Count">◀</button>
+                        <div><b>@box.Name</b><small>box @(_saveBox + 1) of @Ses.View.Boxes.Count · @box.Count/@box.Slots.Length</small></div>
+                        <button class="arrow" @onclick="() => _saveBox = (_saveBox + 1) % Ses.View.Boxes.Count">▶</button>
+                    </div>
+                    <div class="grid">
+                        @for (int i = 0; i < box.Slots.Length; i++)
+                        {
+                            var slot = i;
+                            var m = box.Slots[i];
+                            @Cell(m, IsSel(Where.Box, _saveBox, slot), Ses.IsPending(_saveBox, slot), () => TapSave(_saveBox, slot, m))
+                        }
+                    </div>
+                }
+                <div class="tools">
+                    @if (_canWrite)
+                    {
+                        <button class="btn" @onclick="OpenNew">+ New Pokémon</button>
+                        <button class="btn" @onclick="() => _dialog = Dialog.LivingDex">Living dex…</button>
+                    }
+                    @if (S.IsHackSave)
+                    {
+                        <button class="btn" @onclick='() => Pick("pick-rom")'>@(S.Table != null ? $"ROM: {S.RomName}" : "Add the hack's ROM…")</button>
+                    }
+                </div>
+                @if (!_canWrite)
+                {
+                    <p class="note">@_whyNot</p>
+                }
+                @if (S.IsHackSave && S.Table == null)
+                {
+                    <p class="note">ROM hacks read best with their ROM: Boxkeeper reads the hack's own Pokémon, moves and items from it. It stays on this device.</p>
+                }
+            </section>
+        }
+
+        <section class="panel @(Ses == null || _tab == "vault" ? "" : "phone-hide")">
+            @{ var vbox = S.Vault.Index.Boxes[_vaultBox]; }
+            <div class="section-title vault">VAULT <span>@S.Vault.Occupied().Count() kept</span></div>
+            <div class="boxnav vault">
+                <button class="arrow" @onclick="() => _vaultBox = (_vaultBox + S.Vault.Index.Boxes.Count - 1) % S.Vault.Index.Boxes.Count">◀</button>
+                <div><b>@vbox.Name</b><small>box @(_vaultBox + 1) of @S.Vault.Index.Boxes.Count · @vbox.Slots.Count(x => x != null)/@vbox.Slots.Length</small></div>
+                <button class="arrow" @onclick="() => _vaultBox = (_vaultBox + 1) % S.Vault.Index.Boxes.Count">▶</button>
+            </div>
+            <div class="grid">
+                @for (int i = 0; i < vbox.Slots.Length; i++)
+                {
+                    var slot = i;
+                    var uid = vbox.Slots[i];
+                    var m = uid != null ? VaultMon(uid) : null;
+                    @Cell(m, IsSel(Where.Vault, _vaultBox, slot), false, () => TapVault(_vaultBox, slot, m))
+                }
+            </div>
+            <div class="tools">
+                <button class="btn" @onclick='() => Pick("pick-mon")'>Add Pokémon file…</button>
+            </div>
+            <p class="dim small">The vault is kept in this browser on this device. Pokémon files (.pk3, .pk4, .pk5, .bkmon) from friends, PKHeX or Boxkeeper on a Mac go in with <i>Add Pokémon file</i>.</p>
+        </section>
+
+        @if (_selected is { } sel)
+        {
+            <aside class="sheet">
+                <button class="close" @onclick="() => _selected = null" aria-label="Close">✕</button>
+                <div class="mon-head">
+                    <img src="@S.Sprite(sel, out var fb)" onerror="this.onerror=null;this.src='@fb'" alt="" />
+                    <div>
+                        <h2>@(sel.IsEgg ? "Egg" : sel.Nickname) @Gender(sel)</h2>
+                        <div class="dim">Lv @sel.Level · #@sel.Species @sel.SpeciesName @(sel.IsShiny ? "★" : "")</div>
+                        <div class="chips">
+                            <span class="chip @(_selWhere == Where.Vault ? "violet" : "")">@(_selWhere == Where.Vault ? "In the vault" : "In the save")</span>
+                            @if (_legal is (true, _))
+                            {
+                                <span class="chip green">Legal</span>
+                            }
+                            else if (_legal is (false, _))
+                            {
+                                <span class="chip red">Not legal</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                @if (_legal is (false, var why))
+                {
+                    <p class="note red">@why</p>
+                }
+                <dl class="facts-grid">
+                    <div><dt>Nature</dt><dd>@sel.Nature</dd></div>
+                    <div><dt>Ability</dt><dd>@WebState.AbilityName(sel)</dd></div>
+                    <div><dt>Held item</dt><dd>@(sel.HeldItem == 0 && sel.NativeHeldItem == 0 ? "none" : sel.HeldItemName)</dd></div>
+                    <div><dt>Trainer</dt><dd>@sel.OtName @sel.Tid.ToString("00000")</dd></div>
+                    <div><dt>Met</dt><dd>Lv @sel.MetLevel</dd></div>
+                    <div><dt>From</dt><dd>@From(sel)</dd></div>
+                </dl>
+                <div class="moves">
+                    @foreach (var mv in sel.Moves.Where(x => x.Move != 0 || x.Native != 0))
+                    {
+                        <span>@mv.Name</span>
+                    }
+                </div>
+                <div class="stats">
+                    <span class="h"></span><span class="h">IV</span><span class="h"></span><span class="h">EV</span>
+                    @foreach (var (n, i) in StatOrder)
+                    {
+                        <span>@n</span><div class="bar"><div style="width:@(sel.Ivs[i] * 100 / 31)%"></div></div><b>@sel.Ivs[i]</b><span>@sel.Evs[i]</span>
+                    }
+                </div>
+                @foreach (var w in sel.Warnings)
+                {
+                    <p class="note amber">@w</p>
+                }
+                <div class="actions">
+                    @if (_selWhere != Where.Vault)
+                    {
+                        <button class="btn violet" @onclick="CopyToVault">Copy to vault</button>
+                        @if (_canWrite && !sel.IsEgg)
+                        {
+                            <button class="btn" @onclick="OpenEdit">Edit…</button>
+                        }
+                        @if (_canWrite && _selWhere == Where.Box)
+                        {
+                            <button class="btn" @onclick="RemoveFromSave">@(_confirm ? "Tap again to remove" : "Remove…")</button>
+                        }
+                    }
+                    else
+                    {
+                        @if (Ses != null && _canWrite)
+                        {
+                            <button class="btn accent" @onclick="StartPut">Put in save…</button>
+                        }
+                        <button class="btn" @onclick="RemoveFromVault">@(_confirm ? "Tap again to remove" : "Remove…")</button>
+                    }
+                    @if (!sel.IsEgg)
+                    {
+                        <button class="btn" @onclick="() => _dialog = Dialog.Share">Share…</button>
+                    }
+                </div>
+            </aside>
+        }
+    </main>
+
+    @if (_status.Length > 0)
+    {
+        <div class="toast @(_statusBad ? "bad" : "")" @onclick='() => _status = ""'>@_status</div>
+    }
+</div>
+
+@if (_dialog != Dialog.None)
+{
+    <div class="modal-back" @onclick="CloseDialog">
+        <div class="modal" @onclick:stopPropagation="true">
+            @switch (_dialog)
+            {
+                case Dialog.Share when _selected is { } m:
+                    <h2>Share @m</h2>
+                    <p class="dim">@(MonFile.IsStandard(m) ? $"As a .{m.Format} file: Boxkeeper, PKHeX and PKSM read it." : "As a .bkmon file (ROM hack Pokémon have no official format): Boxkeeper reads it.") Your friend adds it with <i>Add Pokémon file</i>, or drags it onto Boxkeeper on a Mac.</p>
+                    <button class="btn violet" @onclick="() => ShareFile(m)">Send as a file…</button>
+                    <h3>Showdown text</h3>
+                    <textarea readonly rows="9">@Showdown.Text(m, WebState.AbilityName(m))</textarea>
+                    <div class="row-end"><button class="btn" @onclick="CloseDialog">Close</button><button class="btn accent" @onclick="() => Copy(Showdown.Text(m, WebState.AbilityName(m)))">Copy text</button></div>
+                    break;
+                case Dialog.Edit when _selected is { } m:
+                    <h2>Edit @m</h2>
+                    <label>Nickname <input maxlength="12" @bind="_editName" @bind:event="oninput" /></label>
+                    <label>Level <input type="number" min="1" max="100" @bind="_editLevel" /></label>
+                    <label>Nature
+                        <select @bind="_editNature">
+                            @foreach (var n in Enum.GetValues<Nature>().Where(n => (int)n < 25))
+                            {
+                                <option value="@n">@n</option>
+                            }
+                        </select>
+                    </label>
+                    <p class="dim small">Nothing is written until you press Save. Changing the nature changes how the game sees the Pokémon inside, as it would with a new one.</p>
+                    <div class="row-end"><button class="btn" @onclick="CloseDialog">Cancel</button><button class="btn accent" @onclick="ApplyEdit">Done</button></div>
+                    break;
+                case Dialog.New:
+                    <h2>New Pokémon</h2>
+                    <p class="dim">Made legal from a real encounter where PKHeX finds one, with your trainer details. It goes into the first empty box slot.</p>
+                    <label>Pokémon <input list="species" placeholder="Name, e.g. Bulbasaur" @bind="_newName" @bind:event="oninput" /></label>
+                    <datalist id="species">
+                        @foreach (var sp in _newList)
+                        {
+                            <option value="@Names.SpeciesName(sp)" />
+                        }
+                    </datalist>
+                    <label>Level <input type="number" min="1" max="100" @bind="_newLevel" /></label>
+                    <div class="row-end"><button class="btn" @onclick="CloseDialog">Cancel</button><button class="btn accent" @onclick="MakeNew">Add</button></div>
+                    break;
+                case Dialog.LivingDex:
+                    <h2>Living dex</h2>
+                    <p class="dim">One of every Pokémon this game can hold that the save doesn't have yet, made legal from real encounters, into empty box slots. Planning takes a while on a phone.</p>
+                    <label class="check"><input type="checkbox" @bind="_dexShiny" /> Shiny</label>
+                    <div class="row-end"><button class="btn" @onclick="CloseDialog">Cancel</button><button class="btn accent" @onclick="LivingDexGo">Fill</button></div>
+                    break;
+                case Dialog.Amber when _putting != null:
+                    <h2>Put @_putting in?</h2>
+                    @foreach (var a in _amber)
+                    {
+                        <p class="note amber">@a</p>
+                    }
+                    <div class="row-end"><button class="btn" @onclick="CloseDialog">Cancel</button><button class="btn accent" @onclick="() => Put(_putAt.Box, _putAt.Slot, true)">Put it in</button></div>
+                    break;
+            }
+        </div>
+    </div>
+}
+
+@if (_busy.Length > 0)
+{
+    <div class="modal-back busy"><div class="modal"><div class="spinner"></div><p>@_busy</p></div></div>
+}
+
+@code {
+    private enum Where { Party, Box, Vault }
+    private enum Dialog { None, Share, Edit, New, LivingDex, Amber }
+
+    private static readonly (string, int)[] StatOrder = [("HP", 0), ("Atk", 1), ("Def", 2), ("SpA", 4), ("SpD", 5), ("Spe", 3)];
+
+    private bool _ready;
+    private string _tab = "save";
+    private int _saveBox, _vaultBox;
+    private MonRecord? _selected;
+    private Where _selWhere;
+    private int _selBox, _selSlot;
+    private (bool Legal, string Why)? _legal;
+    private bool _confirm;
+    private MonRecord? _putting;
+    private (int Box, int Slot) _putAt;
+    private List<string> _amber = [];
+    private Dialog _dialog;
+    private string _status = "", _busy = "";
+    private bool _statusBad;
+    private bool _canWrite;
+    private string _whyNot = "";
+    private string _editName = "";
+    private int _editLevel;
+    private Nature _editNature;
+    private string _newName = "";
+    private int _newLevel = 5;
+    private List<ushort> _newList = [];
+    private bool _dexShiny;
+    private readonly Dictionary<string, MonRecord> _vaultCache = new();
+
+    private SaveSession? Ses => S.Session;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await S.Start();
+        _ready = true;
+    }
+
+    private RenderFragment Cell(MonRecord? m, bool selected, bool pending, Action tap) => __builder =>
+    {
+        <button class="cell @(selected ? "sel" : "") @(m == null ? "empty" : "")" @onclick="tap">
+            @if (m != null)
+            {
+                <img src="@S.Sprite(m, out var fb)" onerror="this.onerror=null;this.src='@fb'" alt="@m" loading="lazy" />
+                @if (m.IsShiny)
+                {
+                    <i class="shiny">★</i>
+                }
+            }
+            @if (pending)
+            {
+                <i class="dot"></i>
+            }
+        </button>
+    };
+
+    private string From(MonRecord m) => Ses != null && m.Origin == Ses.View.Game ? S.GameTitle : m.Origin switch
+    {
+        "fr" => "FireRed", "lg" => "LeafGreen", "e" => "Emerald", "r" => "Ruby", "s" => "Sapphire", GameId.Cfru => "a CFRU hack",
+        "emerald-expansion" => "an Emerald hack", var o => o,
+    };
+
+    private static string Gender(MonRecord m) => m.Gender switch { "M" => "♂", "F" => "♀", _ => "" };
+
+    private bool IsSel(Where w, int box, int slot) => _selected != null && _selWhere == w && _selBox == box && _selSlot == slot;
+
+    private MonRecord VaultMon(string uid)
+    {
+        if (!_vaultCache.TryGetValue(uid, out var m))
+            _vaultCache[uid] = m = S.Vault.Get(uid);
+        return m;
+    }
+
+    private void Select(MonRecord m, Where w, int box, int slot)
+    {
+        _selected = m;
+        _selWhere = w;
+        _selBox = box;
+        _selSlot = slot;
+        _confirm = false;
+        try { _legal = Legality.Check(m); } catch (Exception) { _legal = null; }
+    }
+
+    private void TapSave(int box, int slot, MonRecord? m)
+    {
+        if (_putting != null)
+        {
+            if (m == null && box >= 0)
+                Put(box, slot, false);
+            else
+                Say("Pick an empty box slot.", bad: true);
+            return;
+        }
+        if (m != null)
+            Select(m, box < 0 ? Where.Party : Where.Box, box, slot);
+        else
+            _selected = null;
+    }
+
+    private void TapVault(int box, int slot, MonRecord? m)
+    {
+        if (m != null)
+            Select(m, Where.Vault, box, slot);
+        else
+            _selected = null;
+    }
+
+    private int _sayId;
+
+    private async void Say(string text, bool bad = false)
+    {
+        _status = text;
+        _statusBad = bad;
+        int id = ++_sayId;
+        await Task.Delay(bad ? 9000 : 5000);
+        if (id == _sayId)
+        {
+            _status = "";
+            StateHasChanged();
+        }
+    }
+
+    private async Task Pick(string id) => await JS.InvokeVoidAsync("bk.pick", id);
+
+    private void AfterOpen()
+    {
+        _canWrite = Ses!.CanWrite(out var why);
+        _whyNot = why;
+        _saveBox = 0;
+        _selected = null;
+        _putting = null;
+        _tab = "save";
+    }
+
+    private async Task OnSave(InputFileChangeEventArgs e)
+    {
+        if (Ses is { Dirty: true })
+        {
+            Say("Save or discard your changes first.", bad: true);
+            return;
+        }
+        try
+        {
+            _busy = "Reading the save…";
+            StateHasChanged();
+            await Task.Delay(20);
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(4 * 1024 * 1024).CopyToAsync(ms);
+            S.OpenSave(e.File.Name, ms.ToArray());
+            AfterOpen();
+            Say($"Opened {S.GameTitle}.");
+        }
+        catch (Exception ex)
+        {
+            Say("Couldn't open that save: " + ex.Message, bad: true);
+        }
+        finally { _busy = ""; }
+    }
+
+    private async Task OnRom(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            _busy = "Reading the ROM…";
+            StateHasChanged();
+            await Task.Delay(20);
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(64 * 1024 * 1024).CopyToAsync(ms);
+            ms.Position = 0;
+            S.OpenRom(e.File.Name, ms);
+            AfterOpen();
+            Say($"Using {S.RomName} for names and pictures.");
+        }
+        catch (Exception ex)
+        {
+            Say("Couldn't read that ROM: " + ex.Message, bad: true);
+        }
+        finally { _busy = ""; }
+    }
+
+    private async Task OnMonFiles(InputFileChangeEventArgs e)
+    {
+        int n = 0;
+        var problems = new List<string>();
+        foreach (var f in e.GetMultipleFiles(50))
+            try
+            {
+                var tmp = Path.Combine(Path.GetTempPath(), Path.GetFileName(f.Name));
+                await using (var o = File.Create(tmp))
+                    await f.OpenReadStream(1024 * 1024).CopyToAsync(o);
+                S.Vault.Add(MonFile.Read(tmp), allowSame: true);
+                File.Delete(tmp);
+                n++;
+            }
+            catch (Exception ex)
+            {
+                problems.Add($"{f.Name}: {ex.Message}");
+            }
+        await S.Persist();
+        Say($"{n} Pokémon added to the vault." + (problems.Count > 0 ? " " + string.Join(" ", problems) : ""), bad: problems.Count > 0);
+    }
+
+    private async Task CopyToVault()
+    {
+        try
+        {
+            var (b, s, _) = S.Vault.Add(_selected!);
+            var ok = await S.Persist();
+            _vaultBox = b;
+            Say($"Copied {_selected} to the vault (box {b + 1}, slot {s + 1}). The save is unchanged." + (ok ? "" : " The browser wouldn't keep the vault: check you're not in Private Browsing."), bad: !ok);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            Say(ex.Message, bad: true);
+        }
+    }
+
+    private void StartPut()
+    {
+        _putting = _selected;
+        _selected = null;
+        _tab = "save";
+    }
+
+    private void PutFirstEmpty()
+    {
+        if (S.FirstEmpty(_saveBox) is { } at)
+        {
+            _saveBox = at.Box;
+            Put(at.Box, at.Slot, false);
+        }
+        else
+            Say("The save's boxes are full.", bad: true);
+    }
+
+    private void Put(int box, int slot, bool accept)
+    {
+        var m = _putting!;
+        var check = Ses!.Check(m, box, slot);
+        if (!check.CanPut)
+        {
+            Say(string.Join(" ", check.Red), bad: true);
+            _putting = null;
+            _dialog = Dialog.None;
+            return;
+        }
+        if (check.Amber.Count > 0 && !accept)
+        {
+            _amber = check.Amber;
+            _putAt = (box, slot);
+            _dialog = Dialog.Amber;
+            return;
+        }
+        try
+        {
+            Ses.Stage(m, box, slot, acceptAmber: true);
+            Say($"{m} goes into {Ses.View.Boxes[box].Name}, slot {slot + 1}. Press Save to write it.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException)
+        {
+            Say(ex.Message, bad: true);
+        }
+        _putting = null;
+        _dialog = Dialog.None;
+    }
+
+    private void RemoveFromSave()
+    {
+        if (!_confirm)
+        {
+            _confirm = true;
+            Say("Takes it out of the save when you press Save. Copy it to the vault first to keep it.");
+            return;
+        }
+        try
+        {
+            Ses!.StageRemove(_selBox, _selSlot);
+            _selected = null;
+            Say("Removed. Press Save to write it.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            Say(ex.Message, bad: true);
+        }
+    }
+
+    private async Task RemoveFromVault()
+    {
+        if (!_confirm)
+        {
+            _confirm = true;
+            Say("Removes it from this browser's vault for good (share it as a file first to keep a copy).");
+            return;
+        }
+        try
+        {
+            var m = S.Vault.Remove(_selBox, _selSlot);
+            _vaultCache.Clear();
+            await S.Persist();
+            _selected = null;
+            Say($"Removed {m} from the vault.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            Say(ex.Message, bad: true);
+        }
+    }
+
+    private void Undo()
+    {
+        Ses!.Undo();
+        _selected = null;
+    }
+
+    private void Discard()
+    {
+        Ses!.Discard();
+        _selected = null;
+    }
+
+    private void Commit()
+    {
+        try
+        {
+            S.Commit();
+            _selected = null;
+            Say("Saved and checked. Now use Save to Files and import it back into your emulator.");
+        }
+        catch (Exception ex)
+        {
+            Say("Couldn't save: " + ex.Message, bad: true);
+        }
+    }
+
+    private async Task HandBack()
+    {
+        var r = await JS.InvokeAsync<string>("bk.share", S.SaveName, S.SaveBytes());
+        if (r != "cancelled")
+        {
+            S.Unsent = false;
+            Say(r == "shared" ? "Done. In Delta: touch and hold the game › Import Save File, and pick it." : "Downloaded. Import it into your emulator from Files › Downloads.");
+        }
+    }
+
+    private async Task Download()
+    {
+        await JS.InvokeVoidAsync("bk.download", S.SaveName, S.SaveBytes());
+        S.Unsent = false;
+        Say("Downloaded. Import it into your emulator from Files › Downloads.");
+    }
+
+    private async Task ShareFile(MonRecord m)
+    {
+        try
+        {
+            await JS.InvokeAsync<string>("bk.share", MonFile.FileName(m), MonFile.Bytes(m));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JSException)
+        {
+            Say(ex.Message, bad: true);
+        }
+    }
+
+    private async Task Copy(string text)
+    {
+        Say(await JS.InvokeAsync<bool>("bk.copy", text) ? "Copied." : "Couldn't copy: select the text and copy it.");
+    }
+
+    private void CloseDialog()
+    {
+        if (_dialog == Dialog.Amber)
+            _putting = null;
+        _dialog = Dialog.None;
+    }
+
+    private void OpenEdit()
+    {
+        var m = _selected!;
+        _editName = m.Nickname;
+        _editLevel = m.Level;
+        _editNature = Enum.TryParse<Nature>(m.Nature, out var n) ? n : Nature.Hardy;
+        _dialog = Dialog.Edit;
+    }
+
+    private void ApplyEdit()
+    {
+        var m = _selected!;
+        var edit = new MonEdit();
+        if (_editName.Trim() != m.Nickname)
+            edit.Nickname = _editName.Trim().Length == 0 ? m.SpeciesName : _editName.Trim();
+        if (_editLevel != m.Level)
+            edit.Level = Math.Clamp(_editLevel, 1, 100);
+        if (_editNature.ToString() != m.Nature)
+            edit.Nature = _editNature;
+        try
+        {
+            bool wasLegal = _legal is (true, _);
+            var c = Ses!.StageEdit(_selBox, _selSlot, edit);
+            // No illegal edits: a change that would make a legal Pokémon not legal is taken back.
+            if (wasLegal && Legality.Check(c.Preview) is (false, var why))
+            {
+                Ses.Undo();
+                Say($"That change would make {m} not legal, so it wasn't made. ({why})" +
+                    (edit.Nature != null ? " In GBA games a Pokémon's nature is tied to its hidden numbers: use New Pokémon for one with the nature you want." : ""), bad: true);
+            }
+            else
+            {
+                Select(c.Preview, _selWhere, _selBox, _selSlot);
+                Say("Changed. Press Save to write it.");
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException)
+        {
+            Say(ex.Message, bad: true);
+        }
+        _dialog = Dialog.None;
+    }
+
+    private void OpenNew()
+    {
+        if (_newList.Count == 0)
+            _newList = Ses!.NewSpecies().ToList();
+        _dialog = Dialog.New;
+    }
+
+    private async Task MakeNew()
+    {
+        var typed = _newName.Trim();
+        var hits = _newList.Where(n => Names.SpeciesName(n).Equals(typed, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (hits.Count == 0 && typed.Length > 0)
+            hits = _newList.Where(n => Names.SpeciesName(n).StartsWith(typed, StringComparison.OrdinalIgnoreCase)).ToList();
+        ushort sp = hits.Count == 1 ? hits[0] : (ushort)0;
+        if (sp == 0)
+        {
+            Say($"\"{_newName}\" isn't a Pokémon this game has.", bad: true);
+            return;
+        }
+        if (S.FirstEmpty(_saveBox) is not { } at)
+        {
+            Say("The save's boxes are full.", bad: true);
+            return;
+        }
+        _dialog = Dialog.None;
+        _busy = $"Making a legal {Names.SpeciesName(sp)}…";
+        StateHasChanged();
+        await Task.Delay(30);
+        try
+        {
+            var c = Ses!.StageNew(sp, Math.Clamp(_newLevel, 1, 100), at.Box, at.Slot);
+            _saveBox = at.Box;
+            Select(c.Preview, Where.Box, at.Box, at.Slot);
+            Say($"{c.Preview} goes into {Ses.View.Boxes[at.Box].Name}, slot {at.Slot + 1}. Press Save to write it.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException)
+        {
+            Say(ex.Message, bad: true);
+        }
+        finally { _busy = ""; }
+    }
+
+    private async Task LivingDexGo()
+    {
+        _dialog = Dialog.None;
+        _busy = "Planning a living dex… this can take a minute or two on a phone.";
+        StateHasChanged();
+        await Task.Delay(50);
+        try
+        {
+            var plan = LivingDex.Plan(Ses!, new LivingDexOptions { Shiny = _dexShiny });
+            int n = Ses!.StageLivingDex(plan);
+            Say(n == 0 ? "Nothing to add: the save already has every Pokémon, or its boxes are full." : $"{n} Pokémon added. Press Save to write them.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException)
+        {
+            Say(ex.Message, bad: true);
+        }
+        finally { _busy = ""; }
+    }
+}

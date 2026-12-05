@@ -99,3 +99,11 @@ dotnet test      # synthetic FireRed/SwSh/HnS saves; real test saves when presen
 - Unbound is personal use only: its tables will be read from the player's ROM at run
   time and never committed.
 - PKHeX.Core is GPLv3, so this project is GPLv3 if it's ever shared (see NOTICE.md).
+
+## Web version (src/Vault.Web)
+
+Blazor WebAssembly on the same Vault.Core. Saves, ROMs and the vault live in the browser's in-memory file system;
+the vault is copied to IndexedDB after each change (`WebState.Persist`). Release builds are compiled ahead of time
+(`dotnet workload install wasm-tools`, about 5 minutes); `.github/workflows/web.yml` publishes to GitHub Pages on
+pushes to main. Local check: `dotnet publish src/Vault.Web -c Release -o out && python3 -m http.server -d out/wwwroot`.
+Debug builds skip AOT (`dotnet run --project src/Vault.Web`); the sprites are copied only on publish.

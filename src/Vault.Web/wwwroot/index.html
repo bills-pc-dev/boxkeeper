@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Boxkeeper</title>
+    <meta name="description" content="Move, edit and keep your Pokémon from GBA and DS saves, right in your browser. Saves never leave your device." />
+    <meta name="theme-color" content="#11152A" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Boxkeeper" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <base href="./" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="importmap"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="boot">
+            <img src="icon-192.png" alt="" width="96" height="96" />
+            <div class="boot-title">Boxkeeper</div>
+            <div class="boot-bar"><div class="boot-fill"></div></div>
+            <div class="boot-note">Loading… the first time takes a moment (about 8 MB), then it's quick.</div>
+        </div>
+    </div>
+    <div id="blazor-error-ui">
+        Something went wrong. <a href="." class="reload">Reload</a>
+        <span class="dismiss">✕</span>
+    </div>
+    <script src="boxkeeper.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+</html>

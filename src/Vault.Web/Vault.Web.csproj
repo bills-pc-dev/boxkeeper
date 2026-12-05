@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <AssemblyName>Boxkeeper.Web</AssemblyName>
+    <RootNamespace>Vault.Web</RootNamespace>
+    <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Compiled ahead of time in Release (needs the wasm-tools workload): about 5x faster living dex on phones. -->
+    <RunAOTCompilation Condition="'$(Configuration)' == 'Release'">true</RunAOTCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Vault.Core\Vault.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PKHeX reads its tables by reflection in places: keep it whole. -->
+    <TrimmerRootAssembly Include="PKHeX.Core" />
+  </ItemGroup>
+
+  <!-- The Mac app's sprites (PKHeX artwork, GPLv3) are served next to the page. -->
+  <Target Name="CopySprites" AfterTargets="Publish">
+    <ItemGroup>
+      <Sprite Include="..\Vault.App\Assets\sprites\**\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Sprite)" DestinationFiles="@(Sprite->'$(PublishDir)wwwroot\sprites\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
