@@ -27,7 +27,7 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - name: WebAssembly tools (compiled ahead of time, so it's quick on phones)
-        run: dotnet workload install wasm-tools
+        run: dotnet workload install wasm-tools wasm-tools-net10 || dotnet workload install wasm-tools
       - name: Publish
         run: dotnet publish src/Vault.Web -c Release -o out
       - name: Site files
