@@ -33,7 +33,7 @@ Supports the following:
 
 ## Download
 
-**On an iPhone, iPad or any computer, nothing to install:** open **[bills-pc-dev.github.io/boxkeeper](https://bills-pc-dev.github.io/boxkeeper/)**
+**On an iPhone, iPad, Android phone or any computer, nothing to install:** open **[bills-pc-dev.github.io/boxkeeper](https://bills-pc-dev.github.io/boxkeeper/)**
 in Safari (or any browser). It's the same Boxkeeper, running entirely in the browser: saves never leave your device.
 See [Playing on an iPhone](#playing-on-an-iphone-delta-and-other-emulators).
 
@@ -51,6 +51,9 @@ before 0.16, which look for those names when they update. You don't need them fo
 
 You only do this once. After that, Boxkeeper updates itself over Wi-Fi (**Start** on the home screen →
 **Check for updates**).
+
+**No computer?** You can do all of this from a phone instead: see [Installing from a phone](#installing-from-a-phone-no-computer)
+just below.
 
 **1. Download.** On your computer, download `Boxkeeper-handheld.zip` from [Releases](../../releases/latest) and
 double-click it to unzip. You get a folder with two things inside: `Boxkeeper.sh` and a folder called
@@ -117,6 +120,47 @@ or `.sav` at the end, e.g. `Pokemon Emerald.gba` → `Pokemon Emerald.srm`. Then
 tile, or restart Boxkeeper.
 
 **Something wrong?** Open an issue with the "Handheld report" form, and a photo if you can.
+
+### Installing from a phone (no computer)
+
+An iPhone, iPad or Android phone can do the copying over Wi-Fi. The phone and the handheld must be on the same Wi-Fi.
+
+**On the handheld first:** **Start** → **Network settings** → turn Wi-Fi on, pick your network, and note the
+**IP address** shown there (it looks like `192.168.1.23`). Keep the handheld switched on and awake until the copy
+is done.
+
+<details open>
+<summary><b>iPhone or iPad</b></summary>
+
+1. In Safari, open **[the latest release](../../releases/latest)**, tap `Boxkeeper-handheld.zip` and tap
+   **Download**.
+2. Open the **Files** app → **Downloads**, and tap `Boxkeeper-handheld.zip`. Files unzips it into a folder called
+   `Boxkeeper-handheld`, with `Boxkeeper.sh` and a `Boxkeeper` folder inside.
+3. Still in Files, go to **Browse**, tap **⋯** (top right) → **Connect to Server**, type `smb://` and the
+   handheld's IP address (for example `smb://192.168.1.23`) and tap **Connect**. Choose **Guest**, then **Next**.
+4. Go back to **Downloads** → `Boxkeeper-handheld`. Tap **Select**, tap both `Boxkeeper.sh` and `Boxkeeper`, then
+   tap the folder button at the bottom (**Move**). Pick the handheld under **Shared**, then **share** → **roms** →
+   **ports**, and tap **Copy**. It takes a minute or two.
+5. Carry on with [step 4](#installing-on-a-handheld-step-by-step) above: **Ports** → **Boxkeeper** on the handheld.
+
+</details>
+
+<details>
+<summary><b>Android</b></summary>
+
+1. Install a file manager that can open network folders, for example **Material Files** or **CX File Explorer**
+   (both free).
+2. In Chrome, open **[the latest release](../../releases/latest)** and download `Boxkeeper-handheld.zip`. In the
+   file manager, open **Downloads** and extract the zip.
+3. In the file manager, add a network folder (**SMB** / **LAN**) with the handheld's IP address, signing in as a
+   guest or anonymous user. Open **share** → **roms** → **ports**.
+4. Copy both `Boxkeeper.sh` and the `Boxkeeper` folder from the extracted zip into **ports**.
+5. On the handheld: **Ports** → **Boxkeeper** (if it isn't there yet, **Start** → **Game settings** →
+   **Update gamelists**).
+
+</details>
+
+After that first install, updates need nothing at all: **Start** on Boxkeeper's home screen → **Check for updates**.
 
 ## How to use it
 
