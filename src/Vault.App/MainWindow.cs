@@ -275,7 +275,7 @@ public sealed partial class MainWindow : Window
     {
         if (_save == null || at is not { } a)
             return;
-        if (a.Box == 0 && a.Slot < _save.Party.Count)
+        if (a.Box == 0 && a.Slot >= 0 && a.Slot < _save.Party.Count)
             _selected = _save.Party[a.Slot];
         else if (a.Box > 0 && a.Box <= _save.Boxes.Count)
         {
@@ -1026,6 +1026,7 @@ public sealed partial class MainWindow : Window
             stack.Children.Add(sort);
         stack.Children.Add(Wrap($"Kept in {Friendly(_vault.Root)}. Every change is backed up first.", 11));
         stack.Children.Add(Btn("Vault folder… (share it through iCloud or Dropbox)", ShowVaultFolder, Cell));
+        stack.Children.Add(Btn("Vault safety… (check, backups, history)", ShowVaultSafety, Cell));
         return stack;
     }
 
@@ -1178,11 +1179,11 @@ public sealed partial class MainWindow : Window
         var s = new StackPanel { Spacing = 16 };
 
         // Header: sprite, names, chips
-        var sprite = new Image { Source = Sprites.Mon(m), Width = 136, Height = 112, Stretch = Stretch.Uniform };
+        var sprite = new Image { Source = Sprites.Mon(m), Width = 112, Height = 100, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapInterpolationMode(sprite, BitmapInterpolationMode.HighQuality);
         var spriteBox = new Border
         {
-            Width = 160, Height = 136, CornerRadius = new CornerRadius(14),
+            Width = 124, Height = 120, CornerRadius = new CornerRadius(14),
             Background = new RadialGradientBrush
             {
                 GradientStops = { new GradientStop(Color.Parse("#34427F"), 0), new GradientStop(Color.Parse("#1A2042"), 1) },
@@ -1191,7 +1192,9 @@ public sealed partial class MainWindow : Window
         };
 
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        nameRow.Children.Add(T(m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName, 26, FontWeight.Black));
+        var shownName = m.Nickname.Length > 0 ? m.Nickname : m.SpeciesName;
+        // Long names (CHARMANDER, nicknames of 10, hacks' species) get smaller rather than cut off.
+        nameRow.Children.Add(T(shownName, shownName.Length > 10 ? 18 : shownName.Length > 8 ? 21 : 26, FontWeight.Black));
         if (GenderGlyph(m.Gender) is { } gg)
             nameRow.Children.Add(gg);
         if (m.IsShiny)
@@ -1200,7 +1203,8 @@ public sealed partial class MainWindow : Window
         var sub = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (Sprites.Ball(m.Ball) is { } ball)
             sub.Children.Add(new Image { Source = ball, Width = 22, Height = 22 });
-        sub.Children.Add(T($"Lv {m.Level}  ·  #{m.Species:000} {m.SpeciesName}", 15, FontWeight.SemiBold, Dim));
+        bool nicknamed = !string.Equals(shownName, m.SpeciesName, StringComparison.OrdinalIgnoreCase);
+        sub.Children.Add(T($"Lv {m.Level}  ·  #{m.Species:000}{(nicknamed ? " " + m.SpeciesName : "")}", 14, FontWeight.SemiBold, Dim));
 
         var chips = new WrapPanel { Orientation = Orientation.Horizontal };
         void Chip(string t, IBrush bg, IBrush? fg = null) { var p = Pill(t, bg, fg); p.Margin = new Thickness(0, 0, 6, 6); chips.Children.Add(p); }
@@ -1214,12 +1218,13 @@ public sealed partial class MainWindow : Window
             case (false, _): Chip("Not legal", Hex("#5A1E22"), Red); break;
         }
 
-        var head = new DockPanel();
-        DockPanel.SetDock(spriteBox, Dock.Left);
+        // Side by side when there's room; the names go under the picture in a narrow window.
+        var head = new WrapPanel { Orientation = Orientation.Horizontal, LineSpacing = 8 };
         head.Children.Add(spriteBox);
         head.Children.Add(new StackPanel
         {
-            Margin = new Thickness(18, 4, 0, 0),
+            Margin = new Thickness(14, 2, 0, 0),
+            MaxWidth = 228,   // so the chips wrap under the name and it all fits beside the picture
             Spacing = 6,
             Children = { nameRow, sub, chips },
         });
@@ -1242,7 +1247,7 @@ public sealed partial class MainWindow : Window
         item.Children.Add(T(m.NativeHeldItem == 0 && m.HeldItem == 0 ? "none" : m.HeldItemName, 14, FontWeight.SemiBold,
             m.HeldItem == 0 && m.NativeHeldItem != 0 ? Amber : null));
         Fact(1, 0, "Held item", item);
-        Fact(1, 1, "Original trainer", T($"{m.OtName}  {m.Tid:00000}", 14, FontWeight.SemiBold, m.OtGender == "F" ? Female : Male));
+        Fact(1, 1, "Trainer", T($"{m.OtName}  {m.Tid:00000}", 14, FontWeight.SemiBold, m.OtGender == "F" ? Female : Male));
         Fact(2, 0, "Met", T(m.MetLevel > 0 ? $"Lv {m.MetLevel}" : "hatched or traded (Lv 0)", 14, FontWeight.SemiBold));
         Fact(2, 1, "Friendship", T($"{m.Friendship}", 14, FontWeight.SemiBold));
         s.Children.Add(facts);
@@ -1302,7 +1307,8 @@ public sealed partial class MainWindow : Window
         }
 
         // Actions
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        // Wraps onto a second row when the window is narrow, instead of cutting the last button off.
+        var actions = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 8 };
         bool staged = _session?.Changes.Any(c => ReferenceEquals(c.Preview, m)) == true;
         if (staged)
             actions.Children.Add(Pill("Not saved yet: click Save at the top", Hex("#1E4D3A"), Green));
@@ -1394,13 +1400,8 @@ public sealed partial class MainWindow : Window
 
     private string OriginName(string origin) => origin switch
     {
-        GameId.FireRed3ds => "FireRed 3DS",
-        GameId.HnS3ds => "Heart & Soul 3DS",
-        GameId.SwSh3ds => "Sword & Shield 3DS",
-        GameId.Unbound3ds => "Unbound 3DS",
         GameId.Cfru => _romName != null && !_selectedInVault ? _romName : "a CFRU hack",
-        "emerald-expansion" => "an Emerald expansion hack",
-        _ => origin.ToUpperInvariant(),
+        _ => GameId.Name(origin),
     };
 
     private static TextBlock Wrap(string text, double size = 13, IBrush? color = null) => new()

@@ -33,7 +33,7 @@ Supports the following:
 
 ## Download
 
-**On an iPhone, iPad or any computer, nothing to install:** open **[bills-pc-dev.github.io/boxkeeper](https://bills-pc-dev.github.io/boxkeeper/)**
+**On an iPhone, iPad, Android phone or any computer, nothing to install:** open **[bills-pc-dev.github.io/boxkeeper](https://bills-pc-dev.github.io/boxkeeper/)**
 in Safari (or any browser). It's the same Boxkeeper, running entirely in the browser: saves never leave your device.
 See [Playing on an iPhone](#playing-on-an-iphone-delta-and-other-emulators).
 
@@ -51,6 +51,9 @@ before 0.16, which look for those names when they update. You don't need them fo
 
 You only do this once. After that, Boxkeeper updates itself over Wi-Fi (**Start** on the home screen →
 **Check for updates**).
+
+**No computer?** You can do all of this from a phone instead: see [Installing from a phone](#installing-from-a-phone-no-computer)
+just below.
 
 **1. Download.** On your computer, download `Boxkeeper-handheld.zip` from [Releases](../../releases/latest) and
 double-click it to unzip. You get a folder with two things inside: `Boxkeeper.sh` and a folder called
@@ -117,6 +120,47 @@ or `.sav` at the end, e.g. `Pokemon Emerald.gba` → `Pokemon Emerald.srm`. Then
 tile, or restart Boxkeeper.
 
 **Something wrong?** Open an issue with the "Handheld report" form, and a photo if you can.
+
+### Installing from a phone (no computer)
+
+An iPhone, iPad or Android phone can do the copying over Wi-Fi. The phone and the handheld must be on the same Wi-Fi.
+
+**On the handheld first:** **Start** → **Network settings** → turn Wi-Fi on, pick your network, and note the
+**IP address** shown there (it looks like `192.168.1.23`). Keep the handheld switched on and awake until the copy
+is done.
+
+<details open>
+<summary><b>iPhone or iPad</b></summary>
+
+1. In Safari, open **[the latest release](../../releases/latest)**, tap `Boxkeeper-handheld.zip` and tap
+   **Download**.
+2. Open the **Files** app → **Downloads**, and tap `Boxkeeper-handheld.zip`. Files unzips it into a folder called
+   `Boxkeeper-handheld`, with `Boxkeeper.sh` and a `Boxkeeper` folder inside.
+3. Still in Files, go to **Browse**, tap **⋯** (top right) → **Connect to Server**, type `smb://` and the
+   handheld's IP address (for example `smb://192.168.1.23`) and tap **Connect**. Choose **Guest**, then **Next**.
+4. Go back to **Downloads** → `Boxkeeper-handheld`. Tap **Select**, tap both `Boxkeeper.sh` and `Boxkeeper`, then
+   tap the folder button at the bottom (**Move**). Pick the handheld under **Shared**, then **share** → **roms** →
+   **ports**, and tap **Copy**. It takes a minute or two.
+5. Carry on with [step 4](#installing-on-a-handheld-step-by-step) above: **Ports** → **Boxkeeper** on the handheld.
+
+</details>
+
+<details>
+<summary><b>Android</b></summary>
+
+1. Install a file manager that can open network folders, for example **Material Files** or **CX File Explorer**
+   (both free).
+2. In Chrome, open **[the latest release](../../releases/latest)** and download `Boxkeeper-handheld.zip`. In the
+   file manager, open **Downloads** and extract the zip.
+3. In the file manager, add a network folder (**SMB** / **LAN**) with the handheld's IP address, signing in as a
+   guest or anonymous user. Open **share** → **roms** → **ports**.
+4. Copy both `Boxkeeper.sh` and the `Boxkeeper` folder from the extracted zip into **ports**.
+5. On the handheld: **Ports** → **Boxkeeper** (if it isn't there yet, **Start** → **Game settings** →
+   **Update gamelists**).
+
+</details>
+
+After that first install, updates need nothing at all: **Start** on Boxkeeper's home screen → **Check for updates**.
 
 ## How to use it
 
@@ -282,11 +326,44 @@ buttons, the screen size and saving worked. Confirmed devices move into the **Te
 
 ## Safety
 
+### Your saves
+
 * Nothing is written until you choose **Save**. The old save is backed up first (the newest 20 per save are kept)
   and the new one is read back and checked before Boxkeeper says it's done.
 * Saves it can't read with confidence are opened read-only.
 * When sending a save to a device (3DS over ftpd, an SD card), it refuses to overwrite a copy that was played since
   your last sync, unless you say so.
+
+### Your vault
+
+**Vault safety** (Mac: the button under the vault; handheld: **Start** → **Settings** → **Vault safety**) shows:
+
+* **A check of every Pokémon**: each one's file is there, reads, and matches its checksum. Anything wrong is listed
+  by box and slot.
+* **Whole-vault backups**: Boxkeeper zips the whole vault once a day when it starts (the last 14 are kept, in the
+  vault's `backups/vault-archives` folder), and you can make one any time with **Back up now**. **Restore** puts
+  the vault back as it was; the vault as it was just before is backed up too, so a restore can be undone the same way.
+* **History**: every Pokémon added, removed or sorted, every Pokémon put into a save (which game, which box), every
+  backup and restore, newest first. The same list is kept as plain text in the vault's `log.txt`.
+
+Taking a Pokémon out of the vault never deletes it: its file moves to the vault's `released` folder. Keeping the vault
+in iCloud Drive or Dropbox (**Vault folder…** on the Mac) gives you an off-device copy as well.
+
+<p align="center"><img src="docs/vault-safety.png" alt="Vault safety: healthy, 5 Pokémon, last backup just now, Back up now, Restore and the history" width="70%"></p>
+
+### How transfers are tested
+
+Every change goes through the same tests before a release:
+
+* **Every game to every game**: Pokémon from FireRed, Emerald, Ruby, Diamond, Platinum, HeartGold, Black, Black 2, a
+  CFRU hack and a pokeemerald-expansion hack are moved through the vault into each of the others. Each result must
+  open with good checksums and be the same Pokémon (species, PID, trainer, IVs, moves); legal Pokémon must stay legal;
+  moves that aren't allowed (down a generation, a species the game doesn't have) must be refused with a reason.
+* **Visiting a hack and coming back**: a legal FireRed Pokémon put into Unbound or Heart & Soul and taken back again
+  must come back byte for byte, and still legal.
+* **In the real games**: Boxkeeper edits, removes, adds and moves Pokémon in a save, then the game itself (mGBA, run
+  without a screen) loads it and saves in-game, and every box slot, the party and the bag are compared. Checked on
+  FireRed, Unbound and Odyssey ([how](DEVELOPING.md#round-trip-in-the-real-game)).
 
 ## Roadmap
 

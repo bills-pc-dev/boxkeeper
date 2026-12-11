@@ -45,6 +45,8 @@ public static class SaveWriter
             c.Red.Add($"The vault doesn't know {m.SpeciesName}'s growth rate yet, so it can't be converted.");
         else if (m.Form > 0 && m.Species != (ushort)Species.Unown)
             c.Red.Add($"{m.SpeciesName}'s form ({m.Form}) can't be told apart in this game yet.");
+        if (retail && m.Format is "pk4" or "pk5")
+            c.Red.Add($"{m.SpeciesName} is from a DS game (Gen {m.Format[2]}); Pokémon only move up, never back down to a GBA game.");
         if (!m.ChecksumOk)
             c.Red.Add("This Pokémon's data failed its checksum when it was read; it won't be written anywhere.");
         if (c.Red.Count > 0)
@@ -74,6 +76,19 @@ public static class SaveWriter
             c.Amber.Add("Its hidden ability can't be carried over yet; it gets its first normal ability.");
         if (m.Ball > 12)
             c.Amber.Add("Its ball doesn't exist in Generation 3; it will be in a Poké Ball.");
+        if (retail)
+        {
+            // A Pokémon rebuilt from a hack or port: say plainly if the real game would see it as not legal.
+            try
+            {
+                var tr = new TrainerInfo(m.OtName, (byte)(m.OtGender == "F" ? 1 : 0), m.Tid, m.Sid,
+                    m.Language is > 0 and <= 7 ? m.Language : 2, GameVersion.FR);
+                var la = new LegalityAnalysis(ToPk3(m, tr));
+                if (!la.Valid)
+                    c.Amber.Add("It came from a hack, so PKHeX's legality check will flag it in this game: " + Legality.FirstProblem(la));
+            }
+            catch (Exception) { }
+        }
         return c;
     }
 
@@ -161,7 +176,7 @@ public static class SaveWriter
         if (gen3)
         {
             pk.AbilityNumber = m.AbilitySlot == 1 ? 2 : 1;
-            if (m.AbilitySlot == 1 && PersonalTable.E[m.Species].Ability2 == 0)
+            if (m.AbilitySlot == 1 && PersonalTable.E[m.Species] is var pe && (pe.Ability2 == 0 || pe.Ability2 == pe.Ability1))
                 pk.AbilityNumber = 1;
         }
         else
@@ -173,6 +188,10 @@ public static class SaveWriter
         var shown = nicknamed ? nick : gen3 ? species : species.ToUpperInvariant();
         pk.Nickname = shown.Length > 10 ? shown[..10] : shown;
         pk.IsNicknamed = nicknamed;
+        // The games pad the trainer name with 0xFF after its end, not zeros: keep that, so a Pokémon that visited a hack
+        // comes back byte for byte as it left.
+        var ot = pk.OriginalTrainerName;
+        StringConverter3.SetString(pk.OriginalTrainerTrash, ot.AsSpan(), 7, pk.Japanese, StringConverterOption.ClearFF);
 
         pk.IV_HP = m.Ivs[0]; pk.IV_ATK = m.Ivs[1]; pk.IV_DEF = m.Ivs[2];
         pk.IV_SPE = m.Ivs[3]; pk.IV_SPA = m.Ivs[4]; pk.IV_SPD = m.Ivs[5];
@@ -193,6 +212,7 @@ public static class SaveWriter
         }
         else
         {
+            // CFRU's compressed box Pokémon keep no PP (the game fills it when they leave the box): fill it here too.
             for (int i = 0; i < moves.Count; i++)
             {
                 var mv = moves[i];
@@ -200,7 +220,7 @@ public static class SaveWriter
                 pk.SetMove(i, retailMove ? mv.Move : (ushort)(IdMap.Foreign + map.NativeMove(mv.Move)!.Value));
                 pk.SetPPUp(i, mv.PpUps);
                 int max = MoveInfo.GetPP(EntityContext.Gen9, mv.Move) * (5 + mv.PpUps) / 5;
-                pk.SetPP(i, Math.Min(mv.Pp, retailMove ? pk.GetMovePP(mv.Move, mv.PpUps) : max));
+                pk.SetPP(i, Math.Min(m.Format == "cfru58" ? int.MaxValue : mv.Pp, retailMove ? pk.GetMovePP(mv.Move, mv.PpUps) : max));
             }
         }
 

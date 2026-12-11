@@ -544,9 +544,31 @@ internal sealed partial class HandheldApp
             ($"Size: {Settings.Sizes[s.Size]}", () => { Cycle(() => s.Size = (s.Size + 1) % 3); SettingsMenu(0); }),
             ($"Layout: {Settings.Layouts[s.Layout]}", () => { Cycle(() => s.Layout = (s.Layout + 1) % 2); SettingsMenu(1); }),
             ($"Look: {Settings.Looks[s.Look]}", () => { Cycle(() => s.Look = (s.Look + 1) % 2); SettingsMenu(2); }),
+            ("Vault safety", VaultSafety),
             ("Check for updates", AskUpdate),
             ("Close", () => { }),
         ]) { Index = index };
+    }
+
+    /// <summary>The vault check, a backup now, and the latest history (the same as the Mac's Vault safety…).</summary>
+    private void VaultSafety()
+    {
+        var r = VaultHealth.Check(_vault);
+        var last = r.LastArchive is { } t ? $"Last whole-vault backup: {t:d MMM HH:mm}." : "No whole-vault backup yet.";
+        var problems = r.Problems.Count == 0 ? "" : " " + string.Join(" ", r.Problems.Take(3)) + (r.Problems.Count > 3 ? " …" : "");
+        Ask(r.Healthy ? "Vault safety: healthy" : "Vault safety: needs a look", $"{r.Summary}{problems} {last} A backup is made by itself once a day.",
+            ("Back up now", () =>
+            {
+                try { _status = "Backed up the vault: " + Path.GetFileName(VaultHealth.Archive(_vault)); }
+                catch (Exception e) { _status = e.Message; }
+            }),
+            ("History", () =>
+            {
+                var h = VaultHealth.History(_vault, 6);
+                Ask("Vault history", h.Count == 0 ? "Nothing yet." : string.Join("\n", h.Select(e => $"{e.When:d MMM HH:mm}  {e.What}")),
+                    ("Back", VaultSafety));
+            }),
+            ("Close", () => { }));
     }
 
     /// <summary>Work to run after the next frame is drawn (so "Downloading…" shows first).</summary>
