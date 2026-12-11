@@ -72,24 +72,6 @@ public static class TestSaves
         return Image(0xF80, id => sizes[id], sb2, sb1, ps, 7);
     }
 
-    /// <summary>An empty retail Emerald (or Ruby/Sapphire with <paramref name="emerald"/> false) flash image.</summary>
-    public static byte[] Hoenn(bool emerald)
-    {
-        int sb2Size = emerald ? 0xF2C : 0x890, lastSb1 = emerald ? 0xF08 : 0xC40;
-        var sb2 = new byte[0xF80];
-        var sb1 = new byte[4 * 0xF80];
-        var ps = new byte[9 * 0xF80];
-        StringConverter3.SetString(sb2.AsSpan(0, 8), "BEN".AsSpan(), 7, false, StringConverterOption.ClearFF);
-        BitConverter.GetBytes((ushort)12345).CopyTo(sb2, 0x0A);
-        BitConverter.GetBytes((ushort)54321).CopyTo(sb2, 0x0C);
-        if (emerald)
-            BitConverter.GetBytes(0x1A2B3C4Du).CopyTo(sb2, 0xAC); // Emerald's security key; 0 means Ruby/Sapphire
-        for (int b = 0; b < 14; b++)
-            StringConverter3.SetString(ps.AsSpan(0x8344 + b * 9, 9), $"BOX{b + 1}".AsSpan(), 8, false, StringConverterOption.ClearFF);
-        int[] sizes = [sb2Size, 0xF80, 0xF80, 0xF80, lastSb1, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0x7D0];
-        return Image(0xF80, id => sizes[id], sb2, sb1, ps, 7);
-    }
-
     /// <summary>Gen 3 flash: slot 1 of 14 sectors written in id order, slot 2 erased.</summary>
     public static byte[] Image(int sectorData, Func<int, int> chunk, byte[] sb2, byte[] sb1, byte[] ps, uint counter)
     {

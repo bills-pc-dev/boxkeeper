@@ -64,24 +64,6 @@ The game is picked from the file name (`firered3ds.sav`, `swsh3ds.sav`,
 goes through PKHeX. The vault lives in `~/Boxkeeper` (or `$BOXKEEPER`; `~/PokemonVault` from before 0.16 is renamed on first start,
 `--vault DIR`), outside `~/Documents` so it isn't synced to iCloud by default.
 
-## Round trip in the real game
-
-`tools/roundtrip_games.sh WORK NAME ROM SAVE OTHER.sav [--rom]` does the whole round trip without a screen: `roundtrip
-prep` (with two Pokémon from OTHER.sav), then `tools/emu_save.py` loads the save into the game with mGBA's libretro core
-(`apt install libretro-mgba`), presses through the title screen, opens the Start menu and saves in-game, then
-`roundtrip compare`. Screenshots of each step land in WORK/NAME/shots. Odyssey's grid menu needs `EMU_KEYS=down,down`.
-Results 11 Dec 2026: FireRed 398 slots + bag, Unbound 129, Odyssey 32, all kept.
-
-`dotnet test` also runs `TransferMatrixTests`: ten kinds of save, every pair, through the vault (set
-`BOXKEEPER_MATRIX_OUT=matrix.md` for the whole table).
-
-## Vault safety
-
-`VaultHealth` (Core): `Check` (every slot's file reads and passes its checksum), `Archive` / `AutoArchive` (zip of
-vault.json, mons/, released/, log.txt, games.json in backups/vault-archives, newest 14; the apps make one a day on
-start), `Restore` (archives first; Pokémon not in the backup move to released/), `History` (log.txt, newest first;
-`SaveSession.Commit` adds a line per change when its backups folder is a vault's). CLI: `vault health [--backup]`.
-
 ## Vault folder (format 1)
 
 ```
@@ -91,7 +73,7 @@ mons/<uid>.json    the neutral record: national ids (PKHeX numbering) for specie
                    the exact bytes the game stored, so a mon returns unchanged
 mons/<uid>.pk3     a standard PKHeX file, written when the mon fits retail Gen 3
 backups/<game>/    save backups (newest 20 per save), backups/vault/ index snapshots
-log.txt            one line per change (vault and saves); backups/vault-archives/ daily zips
+log.txt            one line per change
 ```
 
 Every file is written to a temporary name and renamed into place.

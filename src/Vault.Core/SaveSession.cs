@@ -435,34 +435,6 @@ public sealed class SaveSession
     }
 
     /// <summary>Writes every staged change. Returns the backup made first ("" when there was nothing to write).</summary>
-    /// <summary>The vault's history gets a line for each change written to a save (the vault owns the backups folder).</summary>
-    private void LogToVault(BackupStore backups)
-    {
-        var root = System.IO.Path.GetDirectoryName(backups.Root);
-        if (root == null || !File.Exists(System.IO.Path.Combine(root, "vault.json")))
-            return;
-        string where(Change c) => c.Box == Party ? $"the party slot {c.Slot + 1}" : $"box {c.Box + 1} slot {c.Slot + 1}";
-        int n = 0;
-        foreach (var c in _changes)
-        {
-            if (n++ == 40)
-            {
-                VaultHealth.AppendLog(root, $"…and {_changes.Count - 40} more changes to {View.GameName}");
-                break;
-            }
-            var mon = $"{c.Preview.SpeciesName} Lv{c.Preview.Level}";
-            VaultHealth.AppendLog(root, c.Kind switch
-            {
-                "put" => $"put {c.Mon.Uid ?? "-"} {mon} into {View.GameName} {where(c)}".Replace(" - ", " "),
-                "remove" => $"Removed {mon} from {View.GameName} {where(c)} (the save was backed up first)",
-                "edit" => $"Edited {mon} in {View.GameName} {where(c)}",
-                "livingdex" or "new" => $"Made a new {mon} in {View.GameName} {where(c)}",
-                "event" => $"Made the event {mon} in {View.GameName} {where(c)}",
-                _ => $"{c.Kind} {mon} in {View.GameName} {where(c)}",
-            });
-        }
-    }
-
     public string Commit(BackupStore backups)
     {
         if (!Dirty)
@@ -493,7 +465,6 @@ public sealed class SaveSession
             backups.Restore(backup, Path, View.Game);
             throw new InvalidDataException("The written save didn't read back correctly, so it was restored from the backup.");
         }
-        LogToVault(backups);
         _fileBytes = bytes;
         _target = null;
         _changes.Clear();

@@ -9,6 +9,7 @@
 <InputFile id="pick-save" class="hidden-input" OnChange="OnSave" />
 <InputFile id="pick-rom" class="hidden-input" OnChange="OnRom" accept=".gba" />
 <InputFile id="pick-mon" class="hidden-input" OnChange="OnMonFiles" multiple />
+<InputFile id="pick-vault" class="hidden-input" OnChange="OnVaultFile" />
 
 @if (!_ready)
 {
@@ -162,10 +163,18 @@
                     @Cell(m, IsSel(Where.Vault, _vaultBox, slot), false, () => TapVault(_vaultBox, slot, m))
                 }
             </div>
+            <div class="vaultfile @(S.VaultUnsent ? "unsent" : "")">
+                <b>One vault on all your devices</b>
+                <p class="small">Open <i>@VaultFile.Name</i> from iCloud Drive › Boxkeeper Saves: its Pokémon join this vault. After changes, save it back there (choose <i>Replace</i>), and your Mac and handheld pick them up.</p>
+                <div class="tools">
+                    <button class="btn violet" @onclick='() => Pick("pick-vault")'>Open vault file…</button>
+                    <button class="btn @(S.VaultUnsent ? "green" : "")" @onclick="SaveVaultFile">Save vault file…</button>
+                </div>
+            </div>
             <div class="tools">
                 <button class="btn" @onclick='() => Pick("pick-mon")'>Add Pokémon file…</button>
             </div>
-            <p class="dim small">The vault is kept in this browser on this device. Pokémon files (.pk3, .pk4, .pk5, .bkmon) from friends, PKHeX or Boxkeeper on a Mac go in with <i>Add Pokémon file</i>.</p>
+            <p class="dim small">Pokémon files (.pk3, .pk4, .pk5, .bkmon) from friends or PKHeX go in with <i>Add Pokémon file</i>.</p>
         </section>
 
         @if (_selected is { } sel)
@@ -378,7 +387,11 @@
         </button>
     };
 
-    private string From(MonRecord m) => Ses != null && m.Origin == Ses.View.Game ? S.GameTitle : GameId.Name(m.Origin);
+    private string From(MonRecord m) => Ses != null && m.Origin == Ses.View.Game ? S.GameTitle : m.Origin switch
+    {
+        "fr" => "FireRed", "lg" => "LeafGreen", "e" => "Emerald", "r" => "Ruby", "s" => "Sapphire", GameId.Cfru => "a CFRU hack",
+        "emerald-expansion" => "an Emerald hack", var o => o,
+    };
 
     private static string Gender(MonRecord m) => m.Gender switch { "M" => "♂", "F" => "♀", _ => "" };
 
@@ -518,6 +531,37 @@
             }
         await S.Persist();
         Say($"{n} Pokémon added to the vault." + (problems.Count > 0 ? " " + string.Join(" ", problems) : ""), bad: problems.Count > 0);
+    }
+
+    private async Task OnVaultFile(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            _busy = "Merging the vault file…";
+            StateHasChanged();
+            await Task.Delay(20);
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(64 * 1024 * 1024).CopyToAsync(ms);
+            var r = await S.MergeVaultFile(ms.ToArray());
+            _vaultCache.Clear();
+            _selected = null;
+            Say((r.ToHere + r.Removed == 0 ? "This vault already had everything in the file." : $"{r.ToHere} Pokémon from the vault file joined this vault" + (r.Removed > 0 ? $", {r.Removed} removed on another device." : ".")) + (S.VaultUnsent ? " Save the vault file back so your other devices get this phone's Pokémon." : ""));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            Say(ex.Message, bad: true);
+        }
+        finally { _busy = ""; }
+    }
+
+    private async Task SaveVaultFile()
+    {
+        var r = await JS.InvokeAsync<string>("bk.share", VaultFile.Name, VaultFile.Pack(S.Vault));
+        if (r != "cancelled")
+        {
+            S.VaultUnsent = false;
+            Say(r == "shared" ? "Saved. Your Mac merges it the next time Boxkeeper is open." : "Downloaded: move it into iCloud Drive › Boxkeeper Saves, replacing the old one.");
+        }
     }
 
     private async Task CopyToVault()

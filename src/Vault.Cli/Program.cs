@@ -50,23 +50,8 @@ try
             var v = OpenVault();
             Console.WriteLine($"Vault: {v.Root}");
             foreach (var (b, s, uid) in v.Occupied())
-                Console.WriteLine($"  {v.Index.Boxes[b].Name,-10} {s + 1,2}  {v.Get(uid),-28} from {GameId.Name(v.Get(uid).Origin)}");
+                Console.WriteLine($"  {v.Index.Boxes[b].Name,-10} {s + 1,2}  {v.Get(uid),-28} from {v.Get(uid).Origin}");
             break;
-        }
-        case "health":
-        {
-            // health [--backup]: the vault check, its backups and the latest history
-            var v = OpenVault();
-            if (opts.ContainsKey("backup"))
-                Console.WriteLine($"Backed up to {VaultHealth.Archive(v)}");
-            var r = VaultHealth.Check(v);
-            Console.WriteLine(r.Summary);
-            foreach (var p in r.Problems)
-                Console.WriteLine("  " + p);
-            Console.WriteLine($"Whole-vault backups: {VaultHealth.Archives(v).Count} (newest {(r.LastArchive?.ToString("yyyy-MM-dd HH:mm") ?? "none")})");
-            foreach (var e in VaultHealth.History(v, 20))
-                Console.WriteLine($"  {e.When:yyyy-MM-dd HH:mm}  {e.What}");
-            return r.Healthy ? 0 : 1;
         }
         case "put" when pos.Count == 5:
         {
@@ -213,7 +198,7 @@ static void Boxes(OpenedSave s, bool all)
 static void Show(MonRecord m)
 {
     Console.WriteLine($"{m}   {m.SpeciesName} (#{m.Species}{(m.Form != 0 ? $"-{m.Form}" : "")}, native id {m.NativeSpecies})");
-    Console.WriteLine($"  OT {m.OtName} ({m.OtGender}) {m.Tid:00000}/{m.Sid:00000}  PID {m.Pid:X8}  from {GameId.Name(m.Origin)}");
+    Console.WriteLine($"  OT {m.OtName} ({m.OtGender}) {m.Tid:00000}/{m.Sid:00000}  PID {m.Pid:X8}  from {m.Origin}");
     Console.WriteLine($"  {m.Nature}, gender {m.Gender}, ability slot {m.AbilitySlot}, friendship {m.Friendship}, ball {m.Ball}");
     Console.WriteLine($"  Item: {(m.HeldItem == 0 && m.NativeHeldItem == 0 ? "none" : m.HeldItemName)}");
     Console.WriteLine($"  Moves: {string.Join(", ", m.Moves.Select(x => x.Name))}");

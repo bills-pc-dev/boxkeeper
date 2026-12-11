@@ -28,7 +28,10 @@ public sealed class WebState(IJSRuntime js)
         Directory.CreateDirectory(VaultRoot);
         Directory.CreateDirectory(SaveDir);
         Directory.CreateDirectory(RomDir);
-        if (await js.InvokeAsync<string?>("bk.get", "vault") is { Length: > 0 } stored)
+        // Stored as the vault file (exact file times kept, which decide removals when syncing).
+        if (await js.InvokeAsync<byte[]?>("bk.get", "vaultfile") is { Length: > 0 } packed)
+            try { VaultFile.Unpack(packed, VaultRoot); } catch (InvalidDataException) { }
+        else if (await js.InvokeAsync<string?>("bk.get", "vault") is { Length: > 0 } stored)
             try
             {
                 foreach (var (rel, text) in JsonSerializer.Deserialize<Dictionary<string, string>>(stored) ?? [])
@@ -41,21 +44,28 @@ public sealed class WebState(IJSRuntime js)
                 }
             }
             catch (JsonException) { }
+        Directory.CreateDirectory(VaultRoot);
         Vault = VaultStore.Open(VaultRoot);
     }
 
     /// <summary>Keeps the vault (not its save backups) in the browser's storage.</summary>
     public async Task<bool> Persist()
     {
-        var files = new Dictionary<string, string>();
-        foreach (var f in Directory.EnumerateFiles(VaultRoot, "*", SearchOption.AllDirectories))
-        {
-            var rel = Path.GetRelativePath(VaultRoot, f);
-            if (rel.StartsWith("backups", StringComparison.Ordinal) || !rel.EndsWith(".json", StringComparison.Ordinal))
-                continue;
-            files[rel] = File.ReadAllText(f);
-        }
-        return await js.InvokeAsync<bool>("bk.set", "vault", JsonSerializer.Serialize(files));
+        VaultUnsent = true;
+        return await js.InvokeAsync<bool>("bk.set", "vaultfile", VaultFile.Pack(Vault));
+    }
+
+    /// <summary>Changes to the vault not yet saved into the shared vault file.</summary>
+    public bool VaultUnsent { get; set; }
+
+    /// <summary>Merges a vault file (from iCloud Drive) into this browser's vault; returns what changed.</summary>
+    public async Task<VaultSyncResult> MergeVaultFile(byte[] data)
+    {
+        var (_, r) = VaultFile.Sync(Vault, data, "/boxkeeper/incoming");
+        Vault = VaultStore.Open(VaultRoot);
+        await Persist();
+        VaultUnsent = r.ToThere > 0 || r.Removed > 0;
+        return r;
     }
 
     public void OpenSave(string name, byte[] data)

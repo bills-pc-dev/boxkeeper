@@ -26,10 +26,7 @@ public static class Program
 
     public static MainWindow MakeWindow(string[] args)
     {
-        var vault = VaultStore.Open(Opt(args, "vault") ?? VaultStore.DefaultRoot);
-        if (!args.Contains("--screenshot"))
-            VaultHealth.AutoArchive(vault);   // the day's whole-vault backup
-        var w = new MainWindow(vault);
+        var w = new MainWindow(VaultStore.Open(Opt(args, "vault") ?? VaultStore.DefaultRoot));
         if (Opt(args, "rom") is { } rom)
             w.LoadRom(rom);
         if (Positional(args) is { } save)
@@ -54,8 +51,6 @@ public static class Program
             w.ShowSaves(savesGame, scanNow: args.Contains("--screenshot"));
         if (args.Contains("--vault-folder"))
             w.ShowVaultFolder();
-        if (args.Contains("--vault-safety"))
-            w.ShowVaultSafety();
         if (args.Contains("--share"))
             w.ShareSelected();
         if (args.Contains("--bag"))
@@ -113,7 +108,7 @@ public static class Program
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
 
-    private static readonly string[] Flags = ["--games", "--backups", "--ask-put", "--stage-put", "--edit", "--new", "--events", "--livingdex", "--bag", "--vault-folder", "--vault-safety", "--share"];
+    private static readonly string[] Flags = ["--games", "--backups", "--ask-put", "--stage-put", "--edit", "--new", "--events", "--livingdex", "--bag", "--vault-folder", "--share"];
 
     private static string? Positional(string[] a)
     {

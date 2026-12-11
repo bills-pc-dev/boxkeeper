@@ -52,9 +52,7 @@ jobs:
           Build $(git rev-parse --short HEAD).
 
           - **Boxkeeper-mac.zip**: Apple Silicon Mac. Unzip, then once in Terminal: \`xattr -cr "Boxkeeper.app"\` (it isn't notarised).
-          - **Boxkeeper-handheld.zip**: handhelds running Knulli (Anbernic and others). Unzip into \`roms/ports/\` on the SD card, over Wi-Fi from a computer, or [from a phone with no computer](https://github.com/${{ github.repository }}#installing-from-a-phone-no-computer). Already installed? Start > Settings > Check for updates.
-          - **No install at all:** the [web version](https://bills-pc-dev.github.io/boxkeeper/) runs in Safari on an iPhone or any browser.
-          - New here? The [README](https://github.com/${{ github.repository }}#readme) has step-by-step guides.
+          - **Boxkeeper-handheld.zip**: handhelds running Knulli (Anbernic and others). Close Boxkeeper, then unzip into \`roms/ports/\` on the SD card. Already installed? Start > Settings > Check for updates.
           - Boxkeeper-knulli.zip and Pokemon-Vault-knulli.zip are the same build laid out for installs from before 0.16, which look for them when they check for updates.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then

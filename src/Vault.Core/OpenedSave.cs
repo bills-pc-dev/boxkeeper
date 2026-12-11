@@ -10,21 +10,6 @@ public static class GameId
     /// <summary>A CFRU hack's cartridge save (Unbound, Radical Red, Sword &amp; Shield GBA...).</summary>
     public const string Cfru = "cfru";
     // Retail games use PKHeX's GameVersion name in lower case ("fr", "e", "c", ...).
-
-    /// <summary>A game id as a player reads it: "fr" is FireRed, "hg" HeartGold, "cfru" a CFRU hack.</summary>
-    public static string Name(string id) => id switch
-    {
-        FireRed3ds => "FireRed 3DS",
-        SwSh3ds => "Sword & Shield 3DS",
-        HnS3ds => "Heart & Soul 3DS",
-        Unbound3ds => "Unbound 3DS",
-        Cfru => "a CFRU hack",
-        "emerald-expansion" => "an Emerald expansion hack",
-        "" => "an unknown game",
-        _ => Enum.TryParse<PKHeX.Core.GameVersion>(id, ignoreCase: true, out var v) && v != 0
-            ? PKHeX.Core.GameInfo.GetVersionName(v) is { Length: > 0 } n ? n : id.ToUpperInvariant()
-            : id.ToUpperInvariant(),
-    };
 }
 
 /// <summary>A save as the vault sees it: trainer, party and boxes as neutral records.</summary>
