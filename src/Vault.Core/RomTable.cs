@@ -67,7 +67,15 @@ public static class RomTable
     {
         try
         {
-            var span = rom.AsSpan(at, ItemNameLen);
+            // Unbound keeps names too long for the 14-byte field elsewhere: the field starts with a pointer to them.
+            int len = ItemNameLen;
+            uint p = BitConverter.ToUInt32(rom, at);
+            if (rom[at + 3] is 0x08 or 0x09 && p - 0x08000000 < (uint)rom.Length - 32)
+            {
+                at = (int)(p - 0x08000000);
+                len = 32;
+            }
+            var span = rom.AsSpan(at, len);
             int end = span.IndexOf((byte)0xFF);
             if (end <= 0)
                 return "";
