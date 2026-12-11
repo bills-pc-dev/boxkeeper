@@ -185,6 +185,8 @@ public static class VaultHealth
         if (words.Length > 2 && words[0] is "add" or "remove" or "put" && words[1].Length == 32)
             s = words[0] switch { "add" => "Added", "remove" => "Removed", _ => "Put" } + " " + string.Join(' ', words[2..]);
         s = s.Replace("->", "→").Replace(" (files kept in released/)", "");
+        // Lines from before 1.2 name the game by its id ("from fr → box 1 slot 2").
+        s = System.Text.RegularExpressions.Regex.Replace(s, @" from ([a-z0-9]{1,3}) → ", m => $" from {GameId.Name(m.Groups[1].Value)} → ");
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : s;
     }
 

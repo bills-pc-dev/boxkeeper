@@ -37,6 +37,7 @@ internal static class Program
         var vaultDir = Opt(args, "vault") ?? (Directory.Exists("/userdata") ? VaultStore.Renamed("/userdata/PokemonVault", "/userdata/Boxkeeper") : VaultStore.DefaultRoot);
         var assets = Path.Combine(AppContext.BaseDirectory, "assets");
         var vaultStore = VaultStore.Open(vaultDir);
+        VaultHealth.AutoArchive(vaultStore);   // the day's whole-vault backup (kept in the vault's backups folder)
         // Pokémon files from friends (.pk3/.pk4/.pk5/.bkmon) copied into the vault's Inbox folder go into the vault.
         MonFile.ImportFolder(vaultStore, Path.Combine(vaultDir, "Inbox"));
         var app = new HandheldApp(assets, vaultStore, () => SaveFinder.Find(saves, roms));

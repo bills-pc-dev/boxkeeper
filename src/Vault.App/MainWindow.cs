@@ -1001,6 +1001,7 @@ public sealed partial class MainWindow : Window
             stack.Children.Add(sort);
         stack.Children.Add(Wrap($"Kept in {Friendly(_vault.Root)}. Every change is backed up first.", 11));
         stack.Children.Add(Btn("Vault folder… (share it through iCloud or Dropbox)", ShowVaultFolder, Cell));
+        stack.Children.Add(Btn("Vault safety… (check, backups, history)", ShowVaultSafety, Cell));
         return stack;
     }
 
@@ -1369,13 +1370,8 @@ public sealed partial class MainWindow : Window
 
     private string OriginName(string origin) => origin switch
     {
-        GameId.FireRed3ds => "FireRed 3DS",
-        GameId.HnS3ds => "Heart & Soul 3DS",
-        GameId.SwSh3ds => "Sword & Shield 3DS",
-        GameId.Unbound3ds => "Unbound 3DS",
         GameId.Cfru => _romName != null && !_selectedInVault ? _romName : "a CFRU hack",
-        "emerald-expansion" => "an Emerald expansion hack",
-        _ => origin.ToUpperInvariant(),
+        _ => GameId.Name(origin),
     };
 
     private static TextBlock Wrap(string text, double size = 13, IBrush? color = null) => new()
