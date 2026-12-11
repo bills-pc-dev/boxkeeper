@@ -53,9 +53,15 @@ static class RoundTrip
         if (from != null)
         {
             var other = SaveOpener.Open(from);
-            foreach (var m in other.AllMons.Where(m => !m.IsEgg).Take(2))
+            int put = 0;
+            foreach (var m in other.AllMons.Where(m => !m.IsEgg))
             {
+                if (put == 2)
+                    break;
+                if (next >= empty.Count || !s.Check(m, empty[next].bi, empty[next].si).CanPut)
+                    continue;   // a Pokémon this game can't hold (newer species, or unknown without the hack's ROM)
                 var (b, sl) = Free();
+                put++;
                 s.Stage(m, b, sl, acceptAmber: true);
                 log.Add($"put    box {b + 1} slot {sl + 1}: {m} from {other.GameName}");
             }
@@ -122,8 +128,9 @@ static class RoundTrip
                 foreach (var p in pa)
                 {
                     var q = pb.First(x => x.Type == p.Type && x.Name == p.Name);
-                    var xa = string.Join(",", p.Slots.Select(x => $"{x.Name}x{x.Count}"));
-                    var xb = string.Join(",", q.Slots.Select(x => $"{x.Name}x{x.Count}"));
+                    // Some games sort the bag when they save (Unbound does), so compare what's in it, not the order.
+                    var xa = string.Join(",", p.Slots.Select(x => $"{x.Name}x{x.Count}").Order(StringComparer.Ordinal));
+                    var xb = string.Join(",", q.Slots.Select(x => $"{x.Name}x{x.Count}").Order(StringComparer.Ordinal));
                     if (xa == xb)
                         same++;
                     else

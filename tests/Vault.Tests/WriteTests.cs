@@ -55,7 +55,8 @@ public class WriteTests
 
         var check = SaveWriter.Check(to, mon, 0, 1);
         Assert.True(check.CanPut);
-        Assert.Equal(2, check.Amber.Count);   // Spring Tango, hidden ability
+        Assert.Equal(3, check.Amber.Count);   // Spring Tango, hidden ability, flagged by the legality check
+        Assert.Contains(check.Amber, a => a.Contains("legality check"));
         Assert.Throws<InvalidOperationException>(() => SaveWriter.Put(to, mon, 0, 1, backups, acceptAmber: false));
         Assert.Equal(TestSaves.FireRed([], [TestSaves.Mon(1, 135, [33])]), File.ReadAllBytes(path));
 

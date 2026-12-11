@@ -175,7 +175,7 @@ public sealed class VaultStore
             AtomicFile.WriteAllBytes(Path.Combine(MonDir, copy.Uid + ".pk3"), pk3);
         Index.Boxes[box].Slots[slot] = copy.Uid;
         SaveIndex();
-        Log($"add {copy.Uid} {copy.SpeciesName} Lv{copy.Level} from {copy.Origin} -> box {box + 1} slot {slot + 1}");
+        Log($"add {copy.Uid} {copy.SpeciesName} Lv{copy.Level} from {GameId.Name(copy.Origin)} -> {Index.Boxes[box].Name} slot {slot + 1}");
         return (box, slot, copy.Uid);
     }
 
