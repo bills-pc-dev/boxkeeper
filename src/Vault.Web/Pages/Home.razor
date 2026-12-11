@@ -378,11 +378,7 @@
         </button>
     };
 
-    private string From(MonRecord m) => Ses != null && m.Origin == Ses.View.Game ? S.GameTitle : m.Origin switch
-    {
-        "fr" => "FireRed", "lg" => "LeafGreen", "e" => "Emerald", "r" => "Ruby", "s" => "Sapphire", GameId.Cfru => "a CFRU hack",
-        "emerald-expansion" => "an Emerald hack", var o => o,
-    };
+    private string From(MonRecord m) => Ses != null && m.Origin == Ses.View.Game ? S.GameTitle : GameId.Name(m.Origin);
 
     private static string Gender(MonRecord m) => m.Gender switch { "M" => "♂", "F" => "♀", _ => "" };
 
