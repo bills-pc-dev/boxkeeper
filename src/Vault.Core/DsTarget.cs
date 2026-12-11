@@ -121,7 +121,15 @@ public sealed class DsTarget(SaveFile sav) : SaveTarget
             c.Amber.Add(from == 3
                 ? $"It moves up to Gen {sav.Generation} the way Pal Park{(sav.Generation == 5 ? " and Poké Transfer" : "")} did it. The vault keeps its Gen 3 copy, but this one can't go back to a GBA game."
                 : "It moves up to Gen 5 the way Poké Transfer did it, and can't go back to a Gen 4 game.");
-        if (Decode(m) == null)
+        var src = Decode(m);
+        if (src != null)
+        {
+            var kept = new HashSet<ushort>(Enumerable.Range(0, 4).Select(i => pk.GetMove(i)));
+            var lost = Enumerable.Range(0, 4).Select(i => src.GetMove(i)).Where(mv => mv != 0 && !kept.Contains(mv)).ToList();
+            if (lost.Count > 0)
+                c.Amber.Add($"{string.Join(" and ", lost.Select(mv => GameInfo.Strings.Move[mv]))} can't come along, as with Pal Park and Poké Transfer (HM moves never could), so {(lost.Count == 1 ? "it is" : "they are")} removed.");
+        }
+        if (src == null)
             c.Amber.Add("The vault only kept a summary of this one (it came from a hack or port), so it's rebuilt from that.");
         var la = new LegalityAnalysis(pk);
         if (!la.Valid)

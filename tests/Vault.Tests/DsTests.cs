@@ -8,7 +8,7 @@ public class DsTests
     private static string Blank(string dir, GameVersion game, string name)
     {
         var path = Path.Combine(dir, name);
-        File.WriteAllBytes(path, game == GameVersion.B2 ? Gen5() : Gen4(game));
+        File.WriteAllBytes(path, game == GameVersion.B2 ? Gen5() : BlankGen4(game));
         return path;
     }
 
@@ -22,7 +22,7 @@ public class DsTests
     /// An empty Gen 4 save PKHeX accepts (it can't write a blank one itself): both partitions' general and storage
     /// blocks get a footer (save count, size, magic; DP/Pt have 4 more bytes in front), then PKHeX fills the rest.
     /// </summary>
-    private static byte[] Gen4(GameVersion game)
+    public static byte[] BlankGen4(GameVersion game)
     {
         var (g, so, ss, foot) = game switch
         {
