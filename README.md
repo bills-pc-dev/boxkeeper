@@ -312,11 +312,44 @@ buttons, the screen size and saving worked. Confirmed devices move into the **Te
 
 ## Safety
 
+### Your saves
+
 * Nothing is written until you choose **Save**. The old save is backed up first (the newest 20 per save are kept)
   and the new one is read back and checked before Boxkeeper says it's done.
 * Saves it can't read with confidence are opened read-only.
 * When sending a save to a device (3DS over ftpd, an SD card), it refuses to overwrite a copy that was played since
   your last sync, unless you say so.
+
+### Your vault
+
+**Vault safety** (Mac: the button under the vault; handheld: **Start** → **Settings** → **Vault safety**) shows:
+
+* **A check of every Pokémon**: each one's file is there, reads, and matches its checksum. Anything wrong is listed
+  by box and slot.
+* **Whole-vault backups**: Boxkeeper zips the whole vault once a day when it starts (the last 14 are kept, in the
+  vault's `backups/vault-archives` folder), and you can make one any time with **Back up now**. **Restore** puts
+  the vault back as it was; the vault as it was just before is backed up too, so a restore can be undone the same way.
+* **History**: every Pokémon added, removed or sorted, every Pokémon put into a save (which game, which box), every
+  backup and restore, newest first. The same list is kept as plain text in the vault's `log.txt`.
+
+Taking a Pokémon out of the vault never deletes it: its file moves to the vault's `released` folder. Keeping the vault
+in iCloud Drive or Dropbox (**Vault folder…** on the Mac) gives you an off-device copy as well.
+
+<p align="center"><img src="docs/vault-safety.png" alt="Vault safety: healthy, 5 Pokémon, last backup just now, Back up now, Restore and the history" width="70%"></p>
+
+### How transfers are tested
+
+Every change goes through the same tests before a release:
+
+* **Every game to every game**: Pokémon from FireRed, Emerald, Ruby, Diamond, Platinum, HeartGold, Black, Black 2, a
+  CFRU hack and a pokeemerald-expansion hack are moved through the vault into each of the others. Each result must
+  open with good checksums and be the same Pokémon (species, PID, trainer, IVs, moves); legal Pokémon must stay legal;
+  moves that aren't allowed (down a generation, a species the game doesn't have) must be refused with a reason.
+* **Visiting a hack and coming back**: a legal FireRed Pokémon put into Unbound or Heart & Soul and taken back again
+  must come back byte for byte, and still legal.
+* **In the real games**: Boxkeeper edits, removes, adds and moves Pokémon in a save, then the game itself (mGBA, run
+  without a screen) loads it and saves in-game, and every box slot, the party and the bag are compared. Checked on
+  FireRed, Unbound and Odyssey ([how](DEVELOPING.md#round-trip-in-the-real-game)).
 
 ## Roadmap
 
